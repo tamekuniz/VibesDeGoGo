@@ -15,13 +15,14 @@ bash + jq. No account, keys, or telemetry. MIT.
 
 ## Editions
 
-This repository holds three editions that share the workflow but target different agents:
+This repository holds four editions that share the workflow but target different agents:
 
 - **for Claude Code** — `skills/vibesdegogo/`, `hooks/hooks.json`, `.claude-plugin/`
 - **for Codex** — `.agents/skills/vibesdegogo/`, `.codex/hooks.json`
 - **for pi / Qwen** — `pi/`. See the [pi edition setup](pi/README.md) for launcher and requirements.
+- **for LM Studio** — `lmstudio/`. See the [LM Studio edition setup](lmstudio/README.md) for plugin, skill, and Formation pattern.
 
-They are installed independently. Install only the edition you use, or both.
+They are installed independently. Install only the edition you use, or any combination.
 
 ## Core Flow
 
@@ -119,6 +120,16 @@ skills/vibesdegogo/
   references/
     codex-setup.md
 .codex/hooks.json
+
+pi/
+  vdgg-pi.sh
+  extensions/
+  skills/vibesdegogo-pi/
+
+lmstudio/
+  vdgg-lmstudio.sh
+  plugin/
+  skills/vibesdegogo-lmstudio/
 
 tests/
 ```

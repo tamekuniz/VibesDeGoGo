@@ -1,0 +1,13 @@
+{
+  "declare": "Step 2へ: vdgg_state_advance 2 requirements。tasks/vdgg/{id}/requirements.mdへGoal、Constraints、Acceptance criteria、Lessons Appliedを各level-2 headingと非空本文で記録する。先にファイルを書き終えてから次の状態遷移を別のtool callで行う。",
+  "requirements": "requirements.mdが完成したらvdgg_state_advance 3 investigating。既に決まった要件を質問し直さない。",
+  "investigating": "実ファイルをreadまたはBash readerで読む。investigation.mdに ## 1. Related files、## 2. Existing implementation patterns、## 3. Impact surface、## 4. Prior similar implementations、## 5. Side effects and risks、## 6. Constraints、## 7. Verification strategy を順に非空本文で記録。Related filesは既存パスを先頭に1件ずつ列挙。## Lessons appliedも追加。vdgg_check_investigationが通ってからvdgg_state_advance 4 planning。",
+  "planning": "todo.mdの各タスクは ## T1: ...、### Location（パス）、### Excerpt（現在コードを2行以上verbatim fenced block。新規ファイルは新規）、### Intent（文章だけ、新コード禁止）。progress.mdも書く。1taskは1検証cycleで済む範囲。vdgg_check_plan後、次のtool callでvdgg_state_advance 5 task-selected。",
+  "task-selected": "vdgg_task_begin \"T1: title\" <変更する全ファイル>で狭いallowlistを宣言する。taskタイトルのT番号をtodo.mdと一致させる。別callでvdgg_state_advance 6 implementing。",
+  "implementing": "実装はtasks/vdgg/{id}/patch/へ標準git unified diffをwriteし、別callのvdgg_patch_apply <patch>で適用。1patch最大3ファイル。Edit/Writeで実装ファイルを直接変えない。テストはまだ実行しない。適用後vdgg_state_advance 7 testing。",
+  "testing": "少なくとも1件の拒否/回帰ケースを含む検証をvdgg_task_gate <command> [args...]で実行。失敗なら仮説を整理しreflectionへ。vdgg_plan_diffを作りprogress.mdに ### Plan reconciliation: T1 と照合結果を書く。レビューは下記の3層を全て通す: primary JSON coverage/findings/lens_count>=3をvdgg_review_run --review-output <json> <review-command>で検証。coverageはtracked+untrackedの全diff hunk。findingsはfile,line,severity,summary,fix,cost。primaryがhigh/mediumなしなら別reviewerの独立JSONをvdgg_review_countersign --original-output <json> --countersign-output <json> <review-command>で検証。high/mediumはreflectionで修正、lowだけならfollowup.mdへ。コードの正しさはMAGIに審議させない。主観的成果物はMAGIの判定と通常review条件を両方満たす。成功した検証/レビュー/照合を記録後vdgg_state_advance 7 verified。",
+  "reflection": "Step 6-R: investigation-r{loop}.mdにRoot Cause Investigation、Pattern Analysis、単一Hypothesis、単一Implementation planを記録し、progress.mdも更新する。state更新後より新しい記録を書き終え、別tool callで遷移する。テスト失敗時はvdgg_task_rollback（他者変更を先に確認）。review修正は差分を残して次patchを作る。vdgg_state_loop 6 implementingで次loopへ。失敗commandの次Bashに [Error Acknowledged] を記す。",
+  "verified": "vdgg_state_advance 8 progress。通った検証とreview、残課題をprogress.mdに記録する。",
+  "progress": "未完了taskはvdgg_state_advance 5 task-selected。全planned task完了時low findingsを1回だけTF queueへ整理し同じcycleで処理する。低影響の無限review修正をしない。完了後vdgg_state_advance 9 commit。",
+  "commit": "必要な検証完了後、日本語commitをfeature branchに作成。既定branch-prはpushとPR作成、mergeはユーザー承認。tasks/vdggとsidecarはstageしない。PR報告後vdgg_state_clear。環境上pushできなければ具体的な理由で [Intentional Stop] としstateを保持。"
+}

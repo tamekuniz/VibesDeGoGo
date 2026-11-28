@@ -15,13 +15,14 @@ bash と jq のみ。アカウント・鍵・テレメトリなし。MIT。
 
 ## エディション
 
-このリポジトリには、ワークフローを共有しつつ対象エージェントが異なる3つのエディションが入っています。
+このリポジトリには、ワークフローを共有しつつ対象エージェントが異なる4つのエディションが入っています。
 
 - **for Claude Code** ── `skills/vibesdegogo/`、`hooks/hooks.json`、`.claude-plugin/`
 - **for Codex** ── `.agents/skills/vibesdegogo/`、`.codex/hooks.json`
 - **for pi / Qwen** ── `pi/`。起動と必要条件は [pi版README](pi/README.md) を参照。
+- **for LM Studio** ── `lmstudio/`。プラグインとスキル、Formation の参考パターンは [LM Studio版README](lmstudio/README.md) を参照。
 
-導入は独立しています。使う方だけ入れても、両方入れてもかまいません。
+導入は独立しています。使う方だけ入れても、複数入れてもかまいません。
 
 ## 基本の流れ
 
@@ -119,6 +120,16 @@ skills/vibesdegogo/
   references/
     codex-setup.md
 .codex/hooks.json
+
+pi/
+  vdgg-pi.sh
+  extensions/
+  skills/vibesdegogo-pi/
+
+lmstudio/
+  vdgg-lmstudio.sh
+  plugin/
+  skills/vibesdegogo-lmstudio/
 
 tests/
 ```

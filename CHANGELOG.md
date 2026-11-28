@@ -11,6 +11,19 @@ grouped by edition. Their histories are merged into this repository.
 
 ### Added
 
+- LM Studio edition (`lmstudio/`; a fourth edition). A plugin (`lmstudio/plugin/`)
+  with a prompt preprocessor that injects the current VDGG state and the
+  current Step instruction into every user message, plus a standard
+  Agent Skills format skill (`lmstudio/skills/vibesdegogo-lmstudio/SKILL.md`),
+  a resource checker (`lmstudio/vdgg-lmstudio.sh`), and tests
+  (`tests/lmstudio/*.test.mjs`, `tests/test-lmstudio-adapter.sh`).
+  Composition pattern follows the proven `qwenclaude-local` Formation
+  (Claude Code with Qwen as the backend): primary is the local model
+  (`lmstudio` executor), Step 7 (review) is delegated to a separate review
+  model. LM Studio exposes no PreToolUse / PostToolUse / Stop hooks, so the
+  edition is a composition layer, not an enforcement layer — the evidence
+  gates are enforced by procedure and user review, not by hooks.
+
 - Formation model and effort syntax (both editions; proposal item 6):
   shorthands `opus55` (`claude-opus-5-5`) and `fable51` (`claude-fable-5-1`);
   a shorthand may carry one effort (`opus55 medium`); claude effort accepts
