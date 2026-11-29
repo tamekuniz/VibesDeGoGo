@@ -20,7 +20,7 @@ lmstudio/
     state.js                        ← state 読込/ブロック生成（依存なし・テスト可能）
     steps.json                       ← phase別のStep指示（LM Studio 版）
   skills/
-    vibesdegogo-lmstudio/
+    vibesdegogolmstudio/
       SKILL.md                       ← 標準 Agent Skills 形式（Settings → Skills でロード）
 ```
 
@@ -41,7 +41,7 @@ lms dev                               # 開発中（ホットリロード）
 lms dev --install                     # インストール済みプラグインとして有効化
 ```
 
-その後、LM Studioの Settings → Skills で `lmstudio/skills/vibesdegogo-lmstudio/SKILL.md` をロードする（`@` から明示的に呼ぶことも可能）。
+その後、LM Studioの Settings → Skills で `lmstudio/skills/vibesdegogolmstudio/SKILL.md` をロードする（`@` から明示的に呼ぶことも可能）。
 
 Formation を使う場合は、ClaudeQwen のパターンに合わせて formation を書く：
 

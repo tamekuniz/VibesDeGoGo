@@ -23,7 +23,7 @@ for resource in \
   "$edition/plugin/steps.json" \
   "$edition/plugin/manifest.json" \
   "$edition/plugin/package.json" \
-  "$edition/skills/vibesdegogo-lmstudio/SKILL.md"; do
+  "$edition/skills/vibesdegogolmstudio/SKILL.md"; do
   if [ ! -f "$resource" ]; then
     echo "vdgg-lmstudio: required resource missing: $resource" >&2
     missing=1
@@ -41,7 +41,7 @@ Setup:
   1. cd lmstudio/plugin
   2. lms dev                 # development (hot reload)
      or lms dev --install    # installed plugin
-  3. Settings → Skills で lmstudio/skills/vibesdegogo-lmstudio/SKILL.md をロード
+  3. Settings → Skills で lmstudio/skills/vibesdegogolmstudio/SKILL.md をロード
   4. Bash で `source "$VDGG_CODEX_SKILL_DIR/scripts/vdgg-state.sh"` してからhelperを使う
 
 Note: LM Studio has no PreToolUse / PostToolUse / Stop hooks. The plugin

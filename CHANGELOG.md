@@ -14,7 +14,7 @@ grouped by edition. Their histories are merged into this repository.
 - LM Studio edition (`lmstudio/`; a fourth edition). A plugin (`lmstudio/plugin/`)
   with a prompt preprocessor that injects the current VDGG state and the
   current Step instruction into every user message, plus a standard
-  Agent Skills format skill (`lmstudio/skills/vibesdegogo-lmstudio/SKILL.md`),
+  Agent Skills format skill (`lmstudio/skills/vibesdegogolmstudio/SKILL.md`),
   a resource checker (`lmstudio/vdgg-lmstudio.sh`), and tests
   (`tests/lmstudio/*.test.mjs`, `tests/test-lmstudio-adapter.sh`).
   Composition pattern follows the proven `qwenclaude-local` Formation

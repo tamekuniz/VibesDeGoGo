@@ -138,7 +138,7 @@ test('plugin manifest and package metadata are loadable', () => {
   for (const file of ['index.js', 'config.js', 'preprocess.js', 'state.js', 'steps.json', 'manifest.json', 'package.json']) {
     assert.ok(existsSync(join(pluginDir, file)), `missing plugin file: ${file}`);
   }
-  assert.ok(existsSync(join(editionDir, 'skills/vibesdegogo-lmstudio/SKILL.md')));
+  assert.ok(existsSync(join(editionDir, 'skills/vibesdegogolmstudio/SKILL.md')));
 });
 
 test('plugin sources pass node --check', () => {

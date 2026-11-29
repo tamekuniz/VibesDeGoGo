@@ -129,7 +129,7 @@ pi/
 lmstudio/
   vdgg-lmstudio.sh
   plugin/
-  skills/vibesdegogo-lmstudio/
+  skills/vibesdegogolmstudio/
 
 tests/
 ```

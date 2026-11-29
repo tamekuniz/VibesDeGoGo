@@ -1,5 +1,5 @@
 ---
-name: vibesdegogo-lmstudio
+name: vibesdegogolmstudio
 description: LM Studio（Bionic）上でVibesDeGoGoのStep 0–9を実行する。実装・修正・検証タスク用。
 ---
 
