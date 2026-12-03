@@ -47,6 +47,9 @@ readやpatchの対象だけを渡し、大きいログ/全repoをcontextへ詰�
 失敗commandの次Bashには `[Error Acknowledged]` と原因/修正方針を書く。
 制約変更・破壊操作・未決要件では `[Intentional Stop]` と具体的な理由を表示しstateを保持。
 完了時は検証結果、残課題、lessons applied/newを報告する。
+ユーザーに制御を返す停止（`[Intentional Stop]` 含むすべて）の直前に、`tasks/vdgg/{id}/status.md` へ1行書く（毎回上書き、最新1行のみ保持）:
+`stopped | ask-continue / needs-decision / safety / done のいずれか1つ | 理由一行 | ISO-8601時刻`
+再開時は `running | resumed | | 時刻` に置き換える。このeditionにはhookがないため、この付箋が唯一の外部への引き継ぎ窓口。付箋なしの停止は未完扱い。
 
 ## 重要: 強制hookは存在しない
 

@@ -695,6 +695,14 @@ vdgg_state_clear
 
 Regardless of workflow, before reporting completion: report any residue from the followup sweep — each unfixed low finding with the reason it was left — and report a lessons line (`lessons applied: N / new: M`).
 
+## Stop Note
+
+Before any stop that hands control back to the user — including every `[Intentional Stop]` — write one line to `tasks/vdgg/{id}/status.md`, overwriting the file so it holds only the latest line:
+
+`stopped | <code> | <one-line reason> | <ISO-8601 time>`
+
+`<code>` is exactly one of: `ask-continue` (routine confirmation or ready for the next task), `needs-decision` (a judgment only the user can make), `safety` (a constraint, dependency, or destructive-op gate fired), `done` (all acceptance criteria met). When work resumes, replace the line with `running | resumed | | <ISO-8601 time>`. This file is the handoff channel for external watchers; a stop without a stop note counts as unfinished work.
+
 ## Stop Conditions
 
 Do not stop for progress confirmation. Stop intentionally with `[Intentional Stop]` before:
