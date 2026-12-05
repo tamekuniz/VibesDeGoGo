@@ -16,6 +16,15 @@
 #   bash vdgg-loop.sh freeze-refreeze          # re-freeze (needs user consent)
 #   bash vdgg-loop.sh acceptance               # run acceptance criteria, record verdict
 #   bash vdgg-loop.sh interventions            # list pending interventions
+#   bash vdgg-loop.sh watch-status             # pulse card (no logging)
+#   bash vdgg-loop.sh watch-tick               # pulse + watchlog + watchdog-AI consult
+#
+# Metronome: the wrapper commands touch a beat file; a cron'd `watch-tick`
+# (or a human) reads the vitals and logs ALIVE / IDLE / SUSPECT / DEAD.
+# On SUSPECT/DEAD only, a small watchdog AI may be consulted (advisory):
+# WATCH_LLM_CMD="<cmd taking the prompt on stdin>" or WATCH_API_BASE +
+# WATCH_MODEL (OpenAI-compatible /chat/completions — works with LM Studio's
+# or llama.cpp's server) in .vdgg-target. The AI never enforces anything.
 #
 # Gates enforced (mirroring the other editions):
 #   requirements freeze — the first `advance 3 investigating` freezes
@@ -360,6 +369,129 @@ vdgg_lm_acceptance_gate() {
     return 0
 }
 
+# --- metronome: external watch -------------------------------------------------
+#
+# In this edition the beat is touched by the wrapper commands and `beat`
+# (no hooks), so its age measures "the agent ran the wrapper this recently".
+# The deterministic verdict below works with no AI installed at all; the
+# watchdog AI (a small local model is fine — Gemma/Bonsai class) is only
+# consulted for SUSPECT/DEAD and only appends to watchlog.md.
+# Verdicts:
+#   ALIVE   beat younger than WATCH_BEAT_LIVE (default 180s)
+#   IDLE    beat stale and status.md leads with `stopped | ` — the agent
+#           handed control back on purpose; an external watcher must not
+#           disturb it
+#   SUSPECT beat stale, no stop note -- parked mid-phase without saying so
+#   DEAD    beat older than WATCH_STALL (default 3600s), no stop note
+
+# Raw (possibly quoted) config value; empty when unset.
+vdgg_lm_cfg_raw() { # key
+    grep -m1 "^$1=" "$ROOT/.vdgg-target" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/; s/^'"'"'(.*)'"'"'$/\1/' | head -1
+}
+
+# Deterministic pulse card.
+vdgg_lm_watch_verdict() { # live stall
+    local live="$1" stall="$2"
+    local now beat status_first step phase loop age verdict reason code
+    now=$(date +%s)
+    beat="$SIDE/.vdgg-beat-$ID"
+    status_first=$(head -1 "$TASKS/status.md" 2>/dev/null)
+    step=$(sed -n 's/^step=//p' "$STATE" 2>/dev/null | head -1)
+    phase=$(sed -n 's/^phase=//p' "$STATE" 2>/dev/null | head -1)
+    loop=$(sed -n 's/^loop_count=//p' "$STATE" 2>/dev/null | head -1)
+    if [ -f "$beat" ]; then
+        age=$((now - $(vdgg_lm_mtime "$beat")))
+        if [ "$age" -lt 0 ]; then
+            age=0
+        fi
+    else
+        age=-1
+    fi
+    verdict=SUSPECT
+    reason='no beat'
+    if [ "$age" -ge 0 ] && [ "$age" -le "$live" ]; then
+        verdict=ALIVE
+        reason="beat ${age}s"
+    elif printf '%s' "$status_first" | grep -q '^stopped | '; then
+        verdict=IDLE
+        code=$(printf '%s' "$status_first" | cut -d'|' -f2 | sed -E 's/^ +| +$//g')
+        reason="stop note says stopped (${code:-unknown}); beat ${age}s"
+    elif [ "$age" -lt 0 ] || [ "$age" -ge "$stall" ]; then
+        verdict=DEAD
+        reason="beat ${age}s older than ${stall}s and no stop note"
+    else
+        reason="beat ${age}s stale with no stop note"
+    fi
+    printf 'id=%s\nstep=%s\nphase=%s\nloop=%s\nbeat_age_s=%s\nstatus_line=%s\nwatch_verdict=%s\nverdict_reason=%s\n' \
+        "$ID" "${step:-?}" "${phase:-?}" "${loop:-?}" "$age" "$status_first" "$verdict" "$reason"
+}
+
+vdgg_lm_cmd_watch_status() {
+    need_session
+    local live stall
+    live=$(vdgg_lm_cfg WATCH_BEAT_LIVE 180)
+    stall=$(vdgg_lm_cfg WATCH_STALL 3600)
+    vdgg_lm_watch_verdict "$live" "$stall"
+}
+
+# One metronome tick: print the pulse card, append one watchlog line, and --
+# only for SUSPECT/DEAD and only if a watchdog AI is configured -- consult it
+# and log the advisory verdict. A tick always succeeds; the watchlog is the
+# signal.
+vdgg_lm_cmd_watch_tick() {
+    need_session
+    local live stall card verdict age fp prev moved cmd base model prompt out ts
+    live=$(vdgg_lm_cfg WATCH_BEAT_LIVE 180)
+    stall=$(vdgg_lm_cfg WATCH_STALL 3600)
+    card=$(vdgg_lm_watch_verdict "$live" "$stall")
+    printf '%s\n' "$card"
+    verdict=$(printf '%s\n' "$card" | sed -n 's/^watch_verdict=//p' | head -1)
+    age=$(printf '%s\n' "$card" | sed -n 's/^beat_age_s=//p' | head -1)
+    fp=$(vdgg_lm_fingerprint)
+    prev=$(sed -n 's/^fingerprint=//p' "$SIDE/.vdgg-watch-$ID" 2>/dev/null | head -1)
+    if [ -z "$prev" ]; then
+        moved=n/a
+    elif [ "$prev" = "$fp" ]; then
+        moved=no
+    else
+        moved=yes
+    fi
+    mkdir -p "$TASKS"
+    ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    printf '%s id=%s verdict=%s beat_age_s=%s fp_moved=%s\n' \
+        "$ts" "$ID" "$verdict" "$age" "$moved" >> "$TASKS/watchlog.md"
+    printf 'fingerprint=%s\nlast_tick=%s\n' "$fp" "$ts" > "$SIDE/.vdgg-watch-$ID"
+    if [ "$verdict" != SUSPECT ] && [ "$verdict" != DEAD ]; then
+        return 0
+    fi
+    cmd=$(vdgg_lm_cfg_raw WATCH_LLM_CMD)
+    base=$(vdgg_lm_cfg_raw WATCH_API_BASE)
+    model=$(vdgg_lm_cfg_raw WATCH_MODEL)
+    if [ -z "$cmd" ] && { [ -z "$base" ] || [ -z "$model" ]; }; then
+        return 0
+    fi
+    prompt=$(printf 'You are the VDGG metronome (external watchdog). A coding agent session looks stuck. Pulse card:\n%s\n\nStop Note (tasks/vdgg/%s/status.md):\n%s\n\nRecent dead ends:\n%s\n\nStuck sidecar:\n%s\n\nDecide ONE of: LEAVE (benign), ESCALATE (wake the user: say why in one line), INTERVENE (write the exact short instruction the worker should get). Answer in at most 3 lines: VERDICT: <LEAVE|ESCALATE|INTERVENE>, then up to two lines of detail.\n' \
+        "$card" "$ID" "$(tail -5 "$TASKS/status.md" 2>/dev/null)" \
+        "$(tail -10 "$TASKS/dead-ends.md" 2>/dev/null)" \
+        "$(tail -5 "$SIDE/.vdgg-stuck-$ID" 2>/dev/null)")
+    out=""
+    if [ -n "$cmd" ]; then
+        out=$(printf '%s\n' "$prompt" | sh -c "$cmd" 2>/dev/null | head -c 4000)
+    elif command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+        out=$(jq -n --arg m "$model" --arg p "$prompt" '{model:$m,messages:[{role:"user",content:$p}]}' \
+            | curl -s --max-time 120 -X POST "$base/chat/completions" -H 'Content-Type: application/json' -d @- 2>/dev/null \
+            | jq -r '.choices[0].message.content // empty' 2>/dev/null | head -c 4000)
+    fi
+    if [ -n "$out" ]; then
+        {
+            printf '%s consult id=%s\n' "$ts" "$ID"
+            printf '%s\n' "$out"
+            printf '---\n'
+        } >> "$TASKS/watchlog.md"
+    fi
+    return 0
+}
+
 # --- commands ------------------------------------------------------------------
 
 vdgg_lm_beat() {
@@ -406,6 +538,8 @@ case "$cmd" in
     freeze-refreeze) vdgg_lm_cmd_freeze_refreeze ;;
     acceptance)      vdgg_lm_cmd_acceptance ;;
     interventions)   vdgg_lm_cmd_interventions ;;
+    watch-status)    vdgg_lm_cmd_watch_status ;;
+    watch-tick)      vdgg_lm_cmd_watch_tick ;;
     help|*)
         awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"
         ;;

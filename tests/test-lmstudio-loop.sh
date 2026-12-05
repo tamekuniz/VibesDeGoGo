@@ -140,6 +140,33 @@ assert_exit_code 0 "$STATUS" "testing transition needs no verdict"
 STATUS=$(run_loop advance 7 verified)
 assert_exit_code 0 "$STATUS" "clean verdict allows verified"
 
+# --- metronome -----------------------------------------------------------------
+STATUS=$(run_loop watch-status)
+assert_exit_code 0 "$STATUS" "watch-status runs"
+assert_contains "$(cat /tmp/vdgg-loop-test.out)" "watch_verdict=ALIVE" "fresh beat is ALIVE"
+STATUS=$(run_loop watch-tick)
+assert_exit_code 0 "$STATUS" "watch-tick succeeds"
+assert_file_exists "$BOX/tasks/vdgg/$ID/watchlog.md" "tick logs the watchlog"
+assert_contains "$(cat "$BOX/tasks/vdgg/$ID/watchlog.md")" "verdict=ALIVE" "watchlog records the ALIVE pulse"
+
+printf 'WATCH_BEAT_LIVE=1\n' > "$BOX/.vdgg-target"
+sleep 2
+STATUS=$(run_loop watch-status)
+assert_contains "$(cat /tmp/vdgg-loop-test.out)" "watch_verdict=SUSPECT" "stale beat with no stop note is SUSPECT"
+
+printf 'stopped | ask-continue | waiting for the user\n' > "$BOX/tasks/vdgg/$ID/status.md"
+STATUS=$(run_loop watch-status)
+assert_contains "$(cat /tmp/vdgg-loop-test.out)" "watch_verdict=IDLE" "a stop note downgrades the stale beat to IDLE"
+rm "$BOX/tasks/vdgg/$ID/status.md"
+printf 'WATCH_BEAT_LIVE=1\nWATCH_STALL=1\n' > "$BOX/.vdgg-target"
+STATUS=$(run_loop watch-status)
+assert_contains "$(cat /tmp/vdgg-loop-test.out)" "watch_verdict=DEAD" "past WATCH_STALL with no stop note is DEAD"
+
+printf 'WATCH_BEAT_LIVE=1\nWATCH_STALL=1\nWATCH_LLM_CMD=echo "VERDICT: INTERVENE try the adapter"\n' > "$BOX/.vdgg-target"
+STATUS=$(run_loop watch-tick)
+assert_exit_code 0 "$STATUS" "tick with a watchdog AI succeeds"
+assert_contains "$(cat "$BOX/tasks/vdgg/$ID/watchlog.md")" "VERDICT: INTERVENE" "AI consult lands in the watchlog"
+
 STATUS=$(run_loop beat)
 assert_exit_code 0 "$STATUS" "beat passes"
 assert_file_exists "$BOX/.codex/.vdgg-beat-$ID" "beat file touched"
