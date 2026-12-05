@@ -1,0 +1,110 @@
+#!/bin/bash
+# LM Studio edition loop tools (vdgg-loop.sh): freeze / interventions / stuck
+# gates wrapped around the core state transitions, plus the beat. The core
+# scripts are only sourced read-only.
+set -u
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+. "$ROOT/tests/lib/assert.sh"
+
+L="$ROOT/lmstudio/skills/vibesdegogolmstudio/scripts/vdgg-loop.sh"
+TMPDIR_VDGG=$(mktemp -d)
+trap 'rm -rf "$TMPDIR_VDGG"' EXIT
+
+BOX="$TMPDIR_VDGG/repo"
+mkdir -p "$BOX/src"
+cd "$BOX" || exit 1
+git init -q .
+git config user.email vdgg-test@example.com
+git config user.name vdgg-test
+printf 'one\n' > src/a.sh
+git add -A && git commit -qm init
+
+run_loop() { # subcommand args...
+    set +e
+    VDGG_LM_ROOT="$BOX" VDGG_CODEX_SKILL_DIR="$ROOT/.agents/skills/vibesdegogo" \
+        bash "$L" "$@" >/tmp/vdgg-loop-test.out 2>/tmp/vdgg-loop-test.err
+    local rc=$?
+    set -e
+    echo "$rc"
+}
+
+# Session bootstrap through the core helpers (read-only reuse).
+(
+    cd "$BOX" || exit 1
+    VDGG_CWD="$BOX"
+    # shellcheck source=/dev/null
+    source "$ROOT/.agents/skills/vibesdegogo/scripts/vdgg-state.sh"
+    vdgg_state_init >/dev/null 2>&1
+)
+ID="$(cat "$BOX/.codex/.vdgg-active")"
+assert_ne "" "$ID" "core init created a session"
+
+REQ="$BOX/tasks/vdgg/$ID/requirements.md"
+
+# --- advance + freeze ----------------------------------------------------------
+STATUS=$(run_loop advance 2 requirements)
+assert_exit_code 0 "$STATUS" "advance 2 ok"
+printf '## Acceptance criteria\n- always true\n  ```bash\n  true\n  ```\n' > "$REQ"
+STATUS=$(run_loop advance 3 investigating)
+assert_exit_code 0 "$STATUS" "advance 3 ok"
+assert_file_exists "$BOX/.codex/.vdgg-requirements-$ID" "advance 3 froze requirements"
+assert_file_exists "$BOX/.codex/.vdgg-requirements-$ID.sha256" "freeze recorded the hash"
+
+printf 'lowered bar\n' >> "$REQ"
+STATUS=$(run_loop advance 4 planning)
+assert_exit_code 1 "$STATUS" "drifted requirements block the next transition"
+assert_contains "$(cat /tmp/vdgg-loop-test.err)" "freeze-restore" "block message offers the restore path"
+STATUS=$(run_loop freeze-check)
+assert_exit_code 1 "$STATUS" "freeze-check reports drift"
+
+STATUS=$(run_loop freeze-restore)
+assert_exit_code 0 "$STATUS" "freeze-restore passes"
+STATUS=$(run_loop advance 4 planning)
+assert_exit_code 0 "$STATUS" "restored requirements allow the transition"
+
+printf '\nuser-agreed change\n' >> "$REQ"
+STATUS=$(run_loop advance 5 task-selected)
+assert_exit_code 1 "$STATUS" "consented change still needs an explicit re-freeze"
+STATUS=$(run_loop freeze-refreeze)
+assert_exit_code 0 "$STATUS" "freeze-refreeze passes"
+HIST_LINES=$(wc -l < "$BOX/.codex/.vdgg-requirements-history-$ID" | tr -d ' ')
+assert_eq "2" "$HIST_LINES" "history log has both freeze lines"
+STATUS=$(run_loop advance 5 task-selected)
+assert_exit_code 0 "$STATUS" "transition passes after re-freeze"
+
+# --- interventions -------------------------------------------------------------
+printf '## I-1: stop touching that module\nuse the adapter instead\n' > "$BOX/tasks/vdgg/$ID/interventions.md"
+STATUS=$(run_loop advance 6 implementing)
+assert_exit_code 1 "$STATUS" "undigested intervention blocks the transition"
+assert_contains "$(cat /tmp/vdgg-loop-test.err)" "I-1" "block names the pending id"
+STATUS=$(run_loop interventions)
+assert_exit_code 0 "$STATUS" "interventions command runs"
+assert_contains "$(cat /tmp/vdgg-loop-test.out)" "I-1" "pending list shows I-1"
+
+printf '# progress\n\n### Intervention: I-1\nswitched to the adapter as instructed\n' > "$BOX/tasks/vdgg/$ID/progress.md"
+STATUS=$(run_loop advance 6 implementing)
+assert_exit_code 0 "$STATUS" "digested intervention allows the transition"
+STATUS=$(run_loop interventions)
+assert_eq "pending:" "$(cat /tmp/vdgg-loop-test.out)" "no pending after digest"
+
+# --- stuck detection on loop ----------------------------------------------------
+printf 'two\n' >> src/a.sh
+STATUS=$(run_loop loop 6 implementing)
+assert_exit_code 0 "$STATUS" "loop after a code change passes"
+
+STATUS=$(run_loop loop 6 implementing)
+assert_exit_code 0 "$STATUS" "first no-change loop passes"
+STATUS=$(run_loop loop 6 implementing)
+assert_exit_code 1 "$STATUS" "second no-change loop refused"
+assert_contains "$(cat /tmp/vdgg-loop-test.err)" "dead-ends.md" "refusal names dead-ends.md"
+
+printf '## Dead end: appending never fixes it\nsymptom -> wrong assumption -> new approach\n' >> "$BOX/tasks/vdgg/$ID/dead-ends.md"
+STATUS=$(run_loop loop 6 implementing)
+assert_exit_code 0 "$STATUS" "dead-end entry unblocks the retry"
+
+STATUS=$(run_loop beat)
+assert_exit_code 0 "$STATUS" "beat passes"
+assert_file_exists "$BOX/.codex/.vdgg-beat-$ID" "beat file touched"
+
+echo "lmstudio-loop: all checks passed"

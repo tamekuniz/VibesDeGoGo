@@ -23,7 +23,8 @@ for resource in \
   "$edition/plugin/steps.json" \
   "$edition/plugin/manifest.json" \
   "$edition/plugin/package.json" \
-  "$edition/skills/vibesdegogolmstudio/SKILL.md"; do
+  "$edition/skills/vibesdegogolmstudio/SKILL.md" \
+  "$edition/skills/vibesdegogolmstudio/scripts/vdgg-loop.sh"; do
   if [ ! -f "$resource" ]; then
     echo "vdgg-lmstudio: required resource missing: $resource" >&2
     missing=1
