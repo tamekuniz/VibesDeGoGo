@@ -33,6 +33,10 @@ run_loop() { # subcommand args...
 (
     cd "$BOX" || exit 1
     VDGG_CWD="$BOX"
+    # Hosts (e.g. the ClaudeQwen wrapper) may export VDGG_FORMATION;
+    # the bootstrap must not depend on it — the formation-scoped test below
+    # rewrites an empty formation= line itself.
+    unset VDGG_FORMATION
     # shellcheck source=/dev/null
     source "$ROOT/.agents/skills/vibesdegogo/scripts/vdgg-state.sh"
     vdgg_state_init >/dev/null 2>&1
