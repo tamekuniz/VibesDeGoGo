@@ -34,6 +34,13 @@ grouped by edition. Their histories are merged into this repository.
   watch verdicts and failed acceptance runs into
   `tasks/vdgg/improvements/lesson-candidates.md` (human promotes). Tests:
   `tests/test-lmstudio-loop.sh`.
+- LM Studio edition plan-size cap: `TASK_SIZE=<n>` in `.vdgg-target` (or
+  `TASK_SIZE_<formation>=<n>` to scale the cap with the active formation) caps
+  the `### Location` blocks one task in todo.md may carry, and
+  `advance 5 task-selected` refuses when any task exceeds it — smaller tasks
+  for weaker executor seats, no model-capability registry in the core. The
+  number lives only in `.vdgg-target`; excerpt fidelity and plan quality stay
+  with the reviewer / 4R seat.
 
 - LM Studio edition (`lmstudio/`; a fourth edition). A plugin (`lmstudio/plugin/`)
   with a prompt preprocessor that injects the current VDGG state and the

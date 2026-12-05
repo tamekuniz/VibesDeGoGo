@@ -52,6 +52,11 @@
 #     sidecar per loop. `advance 7 verified` requires a clean verdict for
 #     the current loop whose requirements sha256 still matches — the bar
 #     cannot be lowered after it was proven.
+#   plan size (opt-in) — TASK_SIZE=<n> in .vdgg-target (or
+#     TASK_SIZE_<formation>=<n> to scale the cap with the active formation,
+#     e.g. small for a local-model executor, larger for a strong one) caps
+#     the `### Location` blocks one task in todo.md may carry; `advance 5
+#     task-selected` refuses when any task exceeds it. 0/unset = no limit.
 #
 # Honest limitation: with no hooks, a session that bypasses this wrapper and
 # calls vdgg_state_* directly steps outside every gate here. The wrapper IS
@@ -238,6 +243,55 @@ vdgg_lm_stuck_gate() {
         fi
     fi
     printf 'fingerprint=%s\nconsecutive_stuck=%s\ndeadend_baseline=%s\n' "$fp" "$consec" "$baseline" > "$sidecar"
+}
+
+# --- plan size gate (TASK_SIZE) ---------------------------------------------
+#
+# The cap lives in .vdgg-target so it follows the workforce, not the code:
+# TASK_SIZE_<formation> wins over TASK_SIZE, so a formation that seats a
+# small local model on the executor can carry a tighter cap while a strong
+# executor gets a looser one — no model registry in the core, and a new
+# model needs only a number edited here. The gate is arithmetic: it counts
+# `### Location` blocks per `## T<n>` task in todo.md. Excerpt fidelity and
+# plan quality stay procedural in this edition (reviewer / 4R seat).
+
+vdgg_lm_formation() {
+    sed -n 's/^formation=//p' "$STATE" 2>/dev/null | head -1
+}
+
+vdgg_lm_task_size() {
+    local f v
+    f=$(vdgg_lm_formation)
+    v=""
+    if [ -n "$f" ]; then
+        v=$(vdgg_lm_cfg "TASK_SIZE_$(printf '%s' "$f" | tr -c 'A-Za-z0-9_' '_')" "")
+    fi
+    [ -n "$v" ] || v=$(vdgg_lm_cfg TASK_SIZE "")
+    case "$v" in ''|*[!0-9]*) v=0 ;; esac
+    printf '%s\n' "$v"
+}
+
+vdgg_lm_plan_gate() {
+    local limit todo bad
+    limit=$(vdgg_lm_task_size)
+    [ "$limit" -ge 1 ] || return 0
+    todo="$TASKS/todo.md"
+    if [ ! -f "$todo" ]; then
+        printf 'vdgg-loop: TASK_SIZE=%s is set but tasks/vdgg/%s/todo.md does not exist — split the plan into tasks (## T<n>) each with at most %s ### Location blocks before advancing\n' "$limit" "$ID" "$limit" >&2
+        return 1
+    fi
+    bad=$(awk -v lim="$limit" '
+        /^## T[0-9]/ {
+            if (task != "" && cnt > lim) printf "%s (%d)\n", task, cnt
+            task = $2; sub(/:$/, "", task); cnt = 0; next
+        }
+        /^## / { if (task != "" && cnt > lim) printf "%s (%d)\n", task, cnt; task = ""; cnt = 0; next }
+        /^### Location/ { cnt++ }
+        END { if (task != "" && cnt > lim) printf "%s (%d)\n", task, cnt }
+    ' "$todo")
+    [ -n "$bad" ] || return 0
+    printf 'vdgg-loop: plan too coarse for the executor seat (TASK_SIZE=%s):%s — split each listed task so it carries at most %s ### Location blocks (one task = one proof), then advance again\n' "$limit" "$(printf '%s' "$bad" | tr '\n' ' ')" "$limit" >&2
+    return 1
 }
 
 # --- acceptance evaluation (from infinitLooper) --------------------------------
@@ -648,6 +702,9 @@ vdgg_lm_cmd_advance() {
     need_session
     vdgg_lm_freeze_gate || exit 1
     vdgg_lm_interventions_gate || exit 1
+    if [ "$step" = "5" ] && [ "$phase" = "task-selected" ]; then
+        vdgg_lm_plan_gate || exit 1
+    fi
     if [ "$step" = "7" ] && [ "$phase" = "verified" ]; then
         vdgg_lm_acceptance_gate || exit 1
     fi

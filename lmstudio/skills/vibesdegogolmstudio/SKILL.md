@@ -53,6 +53,7 @@ VDGG内の審議は明示的に **MAGI**（`zmagi`、旧 `magi`）を選ぶ。�
 - `acceptance` — requirements.md の `## Acceptance criteria` 各項目に付いた ```bash フェンスのコマンドを実際に実行し、`review/acceptance-<loop>.md` と判定sidecarを書く。`advance 7 verified` は「現loopのクリーンな判定＋requirementsのsha256一致」を要求。基準は証明後に下げられない。実行は実装者とは別の文脈（レビュー役や別セッション）がやるのが望ましい。
 - `status` — パルスカード＋freeze／介入／stuck／acceptance の一覧。迷ったらまずこれ。
 - `loop 6 implementing` のスタック検出: 連続 STUCK_AFTER（既定2、`.vdgg-target`）回ファイルが変わらなければ拒否。`dead-ends.md` に「症状→誤った前提→次に試す方針」を追記して Unblock。
+- `TASK_SIZE=<n>`（`.vdgg-target`、未指定=無制限）: todo.md の1タスク（`## T<n>`）あたりの `### Location` 数の上限。超過タスクがあると `advance 5 task-selected` を拒否する。執行席が弱いほど小さく切る: ローカル小型モデルは 2〜3、強いモデルは 5〜6、新モデルは小さく始めて緑が続いたら緩める。formation 別の上書きは `TASK_SIZE_<formation名>=<n>`（実行者の差し替えに合わせて上限も差し替わる）。数字は `.vdgg-target` にのみ置く——コアにモデル能力表は作らない。Excerpt の忠実さや分割の質はゲートでは数えない（reviewer / 4R席の仕事）。
 
 ## メトロノーム（循環構造）
 
