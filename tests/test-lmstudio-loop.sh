@@ -103,6 +103,43 @@ printf '## Dead end: appending never fixes it\nsymptom -> wrong assumption -> ne
 STATUS=$(run_loop loop 6 implementing)
 assert_exit_code 0 "$STATUS" "dead-end entry unblocks the retry"
 
+# --- acceptance evaluation -----------------------------------------------------
+write_req_pass() {
+    printf '## Acceptance criteria\n- always true\n  ```bash\n  true\n  ```\n' > "$REQ"
+}
+LOOP=$(sed -n 's/^loop_count=//p' "$BOX/.codex/.vdgg-state-$ID" | head -1)
+
+STATUS=$(run_loop advance 7 verified)
+assert_exit_code 1 "$STATUS" "verified blocked without an acceptance verdict"
+assert_contains "$(cat /tmp/vdgg-loop-test.err)" "vdgg-loop.sh acceptance" "block names the acceptance command"
+
+write_req_pass
+printf -- '- always false\n  ```bash\n  false\n  ```\n' >> "$REQ"
+STATUS=$(run_loop acceptance)
+assert_exit_code 1 "$STATUS" "acceptance fails when a criterion fails"
+assert_contains "$(cat /tmp/vdgg-loop-test.out)" "1/2" "run reports the pass count"
+assert_file_exists "$BOX/tasks/vdgg/$ID/review/acceptance-$LOOP.md" "report written per loop"
+assert_file_exists "$BOX/.codex/.vdgg-acceptance-$ID-$LOOP" "verdict sidecar written"
+
+STATUS=$(run_loop freeze-refreeze)
+assert_exit_code 0 "$STATUS" "re-freeze onto the failing-bar (setup for the verdict gate)"
+STATUS=$(run_loop advance 7 verified)
+assert_exit_code 1 "$STATUS" "dirty verdict blocks verified"
+assert_contains "$(cat /tmp/vdgg-loop-test.err)" "not clean" "block explains the dirty verdict"
+
+write_req_pass
+STATUS=$(run_loop freeze-refreeze)
+assert_exit_code 0 "$STATUS" "re-freeze onto the fixed bar"
+STATUS=$(run_loop advance 7 verified)
+assert_exit_code 1 "$STATUS" "verified still blocked: verdict predates the bar rewrite"
+assert_contains "$(cat /tmp/vdgg-loop-test.err)" "changed after the acceptance run" "block names the sha mismatch"
+STATUS=$(run_loop acceptance)
+assert_exit_code 0 "$STATUS" "clean acceptance run passes"
+STATUS=$(run_loop advance 7 testing)
+assert_exit_code 0 "$STATUS" "testing transition needs no verdict"
+STATUS=$(run_loop advance 7 verified)
+assert_exit_code 0 "$STATUS" "clean verdict allows verified"
+
 STATUS=$(run_loop beat)
 assert_exit_code 0 "$STATUS" "beat passes"
 assert_file_exists "$BOX/.codex/.vdgg-beat-$ID" "beat file touched"

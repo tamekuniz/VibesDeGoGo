@@ -14,6 +14,7 @@
 #   bash vdgg-loop.sh freeze-check             # requirements drift check
 #   bash vdgg-loop.sh freeze-restore           # restore the frozen copy
 #   bash vdgg-loop.sh freeze-refreeze          # re-freeze (needs user consent)
+#   bash vdgg-loop.sh acceptance               # run acceptance criteria, record verdict
 #   bash vdgg-loop.sh interventions            # list pending interventions
 #
 # Gates enforced (mirroring the other editions):
@@ -28,6 +29,12 @@
 #   stuck detection — after STUCK_AFTER (default 2, .vdgg-target) consecutive
 #     retry loops with an unchanged code fingerprint, `loop` is refused until
 #     tasks/vdgg/{id}/dead-ends.md has grown.
+#   acceptance (from infinitLooper) — every bullet under "## Acceptance
+#     criteria" in requirements.md carries a ```bash fence proving it;
+#     `acceptance` extracts and RUNS those commands, writing a verdict
+#     sidecar per loop. `advance 7 verified` requires a clean verdict for
+#     the current loop whose requirements sha256 still matches — the bar
+#     cannot be lowered after it was proven.
 #
 # Honest limitation: with no hooks, a session that bypasses this wrapper and
 # calls vdgg_state_* directly steps outside every gate here. The wrapper IS
@@ -216,6 +223,143 @@ vdgg_lm_stuck_gate() {
     printf 'fingerprint=%s\nconsecutive_stuck=%s\ndeadend_baseline=%s\n' "$fp" "$consec" "$baseline" > "$sidecar"
 }
 
+# --- acceptance evaluation (from infinitLooper) --------------------------------
+#
+# The run should be issued by a fresh evaluator context, not the implementer
+# — independence is procedural here (no hooks to enforce it). The verdict
+# records what ran and the requirements hash at run time, so a later edit of
+# the bar is caught by `advance 7 verified`.
+
+vdgg_lm_verdict_field() { # key file
+    sed -n "s/^$1=//p" "$2" 2>/dev/null | head -1
+}
+
+vdgg_lm_loop_count() {
+    local v
+    v=$(grep '^loop_count=' "$STATE" 2>/dev/null | head -1 | cut -d= -f2-)
+    case "$v" in ''|*[!0-9]*) v=0 ;; esac
+    printf '%s\n' "$v"
+}
+
+# Extract criteria and their proving commands. $1 = requirements file,
+# $VDGG_A_OUT (ENVIRON) = output dir. Writes txt.<i>, cmd.<i> and count.
+vdgg_lm_acceptance_extract() { # req_file
+    awk '
+        BEGIN { outdir = ENVIRON["VDGG_A_OUT"]; insec = 0; n = 0; infence = 0 }
+        /^## Acceptance criteria[ \t]*$/ { insec = 1; next }
+        insec && /^## / { insec = 0 }
+        !insec { next }
+        infence == 1 && /^[ \t]*```[ \t]*$/ { infence = 0; next }
+        infence == 1 { print > (outdir "/cmd." n); fenced[n] = 1; next }
+        /^[ \t]*```(bash|sh)[ \t]*$/ { if (n > 0 && !fenced[n]) infence = 1; next }
+        /^[-*][ \t]+/ || /^[0-9]+[.)][ \t]+/ {
+            n++
+            t = $0
+            sub(/^[-*][ \t]+/, "", t)
+            sub(/^[0-9]+[.)][ \t]+/, "", t)
+            gsub(/\t/, " ", t)
+            print t > (outdir "/txt." n)
+            next
+        }
+        END { print n > (outdir "/count") }
+    ' "$1"
+}
+
+vdgg_lm_cmd_acceptance() {
+    need_session
+    local loop req sha dir count i rc passed problems res rep all
+    loop=$(vdgg_lm_loop_count)
+    req="$TASKS/requirements.md"
+    [ -f "$req" ] || { echo "vdgg-loop: missing $req" >&2; return 1; }
+    sha=$(shasum -a 256 "$req" 2>/dev/null | cut -d' ' -f1)
+    [ -n "$sha" ] || { echo "vdgg-loop: cannot hash $req" >&2; return 1; }
+    dir=$(mktemp -d "${TMPDIR:-/tmp}/vdgg-acceptance.XXXXXX") || {
+        echo "vdgg-loop: mktemp failed" >&2; return 1
+    }
+    VDGG_A_OUT="$dir" vdgg_lm_acceptance_extract "$req"
+    count=$(cat "$dir/count" 2>/dev/null)
+    case "$count" in ''|*[!0-9]*) count=0 ;; esac
+    if [ "$count" -lt 1 ]; then
+        echo "vdgg-loop: no criteria under \"## Acceptance criteria\" in $req" >&2
+        rm -rf "$dir"; return 1
+    fi
+    problems=""
+    i=1
+    while [ "$i" -le "$count" ]; do
+        if [ ! -s "$dir/cmd.$i" ]; then
+            problems="${problems}  criterion ${i}: $(cat "$dir/txt.$i" 2>/dev/null) -- no bash command fence\n"
+        fi
+        i=$((i + 1))
+    done
+    if [ -n "$problems" ]; then
+        printf 'vdgg-loop: every acceptance criterion must carry the command that proves it (a ```bash fence):\n%b' "$problems" >&2
+        rm -rf "$dir"; return 1
+    fi
+    mkdir -p "$TASKS/review"
+    rep="$TASKS/review/acceptance-${loop}.md"
+    passed=0
+    printf '# Acceptance verdict\n\n- session: %s\n- loop: %s\n- requirements sha256: %s\n- date: %s\n\n' \
+        "$ID" "$loop" "$sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$rep"
+    i=1
+    while [ "$i" -le "$count" ]; do
+        if bash -c "$(cat "$dir/cmd.$i")" >"$dir/out.$i" 2>&1; then
+            rc=0
+        else
+            rc=$?
+        fi
+        if [ "$rc" -eq 0 ]; then
+            passed=$((passed + 1))
+            res=PASS
+        else
+            res=FAIL
+        fi
+        printf '## Criterion %s -- %s\n\nCommand:\n\n```bash\n%s\n```\n\nResult: %s (exit %s)\n\n```\n%s\n```\n\n' \
+            "$i" "$(cat "$dir/txt.$i")" "$(cat "$dir/cmd.$i")" "$res" "$rc" "$(tail -20 "$dir/out.$i")" >> "$rep"
+        i=$((i + 1))
+    done
+    if [ "$passed" -eq "$count" ]; then all=1; else all=0; fi
+    printf 'id=%s\nloop=%s\nrequirements_sha256=%s\nitems=%s\npassed=%s\nall_passed=%s\nlast_updated=%s\n' \
+        "$ID" "$loop" "$sha" "$count" "$passed" "$all" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        > "$SIDE/.vdgg-acceptance-$ID-$loop"
+    printf 'vdgg-loop: %s/%s criteria passed (all_passed=%s); report: tasks/vdgg/%s/review/acceptance-%s.md\n' \
+        "$passed" "$count" "$all" "$ID" "$loop"
+    rm -rf "$dir"
+    [ "$all" -eq 1 ]
+}
+
+vdgg_lm_acceptance_gate() {
+    local loop verdict want have items passed all
+    loop=$(vdgg_lm_loop_count)
+    verdict="$SIDE/.vdgg-acceptance-$ID-$loop"
+    if [ ! -f "$verdict" ]; then
+        printf 'vdgg-loop: no acceptance verdict for loop %s — an evaluator (ideally a fresh context, not the implementer) must run:\n  bash vdgg-loop.sh acceptance\nbefore advancing to verified\n' "$loop" >&2
+        return 1
+    fi
+    want=$(vdgg_lm_verdict_field requirements_sha256 "$verdict")
+    have=$(shasum -a 256 "$TASKS/requirements.md" 2>/dev/null | cut -d' ' -f1)
+    if [ -z "$have" ]; then
+        printf 'vdgg-loop: tasks/vdgg/%s/requirements.md is missing; the acceptance verdict cannot be re-verified\n' "$ID" >&2
+        return 1
+    fi
+    if [ "$want" != "$have" ]; then
+        printf 'vdgg-loop: requirements.md changed after the acceptance run — the bar was edited after it was proven; re-run acceptance (only after a user-agreed criteria change)\n' >&2
+        return 1
+    fi
+    items=$(vdgg_lm_verdict_field items "$verdict")
+    passed=$(vdgg_lm_verdict_field passed "$verdict")
+    all=$(vdgg_lm_verdict_field all_passed "$verdict")
+    case "$items" in ''|*[!0-9]*) items=0 ;; esac
+    if [ "$items" -lt 1 ]; then
+        printf 'vdgg-loop: the acceptance verdict records no criteria; re-run acceptance\n' >&2
+        return 1
+    fi
+    if [ "$all" != "1" ]; then
+        printf 'vdgg-loop: the acceptance verdict is not clean (%s of %s criteria passed); fix the work or loop — editing the criteria is not the way out\n' "$passed" "$items" >&2
+        return 1
+    fi
+    return 0
+}
+
 # --- commands ------------------------------------------------------------------
 
 vdgg_lm_beat() {
@@ -227,6 +371,9 @@ vdgg_lm_cmd_advance() {
     need_session
     vdgg_lm_freeze_gate || exit 1
     vdgg_lm_interventions_gate || exit 1
+    if [ "$step" = "7" ] && [ "$phase" = "verified" ]; then
+        vdgg_lm_acceptance_gate || exit 1
+    fi
     core_state || exit 1
     vdgg_state_advance "$step" "$phase" || exit 1
     if [ "$step" = "3" ] && [ "$phase" = "investigating" ]; then
@@ -257,8 +404,9 @@ case "$cmd" in
     freeze-check)    vdgg_lm_cmd_freeze_check ;;
     freeze-restore)  vdgg_lm_cmd_freeze_restore ;;
     freeze-refreeze) vdgg_lm_cmd_freeze_refreeze ;;
+    acceptance)      vdgg_lm_cmd_acceptance ;;
     interventions)   vdgg_lm_cmd_interventions ;;
     help|*)
-        sed -n '2,30p' "$0"
+        awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"
         ;;
 esac
