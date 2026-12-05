@@ -1,15 +1,15 @@
 ---
 name: vdgg-lmstudio
-description: "宿主（Claude Code / ClaudeQwen）上で VibesDeGoGo の LM Studio 版エディション（ループツール・メトロノーム・顧問業務・TASK_SIZE ゲート）を回す薄いラッパー。ユーザーが `/vdgg-lmstudio` と打つか「VDGG LMStudio」「VDGGVLStudio」と明示したときだけ起動する。"
+description: "宿主（Claude Code / ClaudeQwen / Antigravity）上で VibesDeGoGo の LM Studio 版エディション（ループツール・メトロノーム・顧問業務・TASK_SIZE ゲート）を回す薄いラッパー。ユーザーが `/vdgg-lmstudio` と打つか「VDGG LMStudio」「VDGGVLStudio」と明示したときだけ起動する。"
 ---
 
 # vdgg-lmstudio
 
-LM Studio 版エディションの手順を、LM Studio 以外の宿主（Claude Code / ClaudeQwen）で回す参照ラッパー。手順本体とゲートは複製しない — エディション契約を Read して従い、状態遷移は `vdgg-loop.sh` 経由にする。
+LM Studio 版エディションの手順を、LM Studio 以外の宿主（Claude Code / ClaudeQwen / Antigravity）で回す参照ラッパー。手順本体とゲートは複製しない — エディション契約を Read して従い、状態遷移は `vdgg-loop.sh` 経由にする。
 
-## 解決（Bash ごとに先頭で）
+## 解決（Bash / run_command ごとに先頭で）
 
-シェルは Bash 呼び出し間で持続しない。次のブロックを、ラッパー経由のコマンドを呼ぶ Bash のたびに先頭へ含める。
+シェルは呼び出し間で持続しない（Antigravity の `run_command` も同じ）。次のブロックを、ラッパー経由のコマンドを呼ぶ Bash（Antigravity では `run_command`）のたびに先頭へ含める。
 
 ```bash
 VDGG_REPO="${VDGG_REPO:-$HOME/Project/tamekuniz/VibesDeGoGo}"
@@ -38,7 +38,7 @@ state は作業リポジトリの `.codex/` に書かれる。現在地は `vdgg
 ## 宿主側の補完（LM Studio にあるものが無い分）
 
 - **plugin 注入が無い**: LM Studio のプラグインは毎 user メッセージへ `[Step ...]` ブロックを前置するが、この宿主には無い。現在 Step の詳細は `vdgg-loop.sh status` と `.codex/` 配の state ファイル直読みで得る。Step 0–9 の定義は宿主側の `vibesdegogo` スキル（無ければ `$VDGG_REPO/skills/vibesdegogo/SKILL.md` の該当 Step 節）を参照する。
-- **hook は非アクティブ**: 宿主の vdgg-hook-* が見るのは本家セッションの `.claude/` 配 state ファイルで、state が `.codex/` にある本フローでは素通し。ゲートの責任は vdgg-loop.sh にある。同一セッションで本家の `vdgg_state_init`（.claude 側）を二重に起動しない — 状態機械が分岐する。
+- **hook は宿主で役割が違う**: Claude Code / ClaudeQwen の vdgg-hook-* が見るのは本家セッションの `.claude/` 配 state ファイルで、state が `.codex/` にある本フローでは素通し。Antigravity では vdgg-agy-* hooks が同じ `.codex/` state へ Codex 版の証拠ゲートを強制する — 競合ではなく overlay（hook の証拠ゲート＋ラッパーの freeze / acceptance / メトロノーム）で、両層が補完的に効く。同一セッションで本家の `vdgg_state_init`（.claude 側）を二重に起動しない — 状態機械が分岐する。
 
 ## Formation
 

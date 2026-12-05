@@ -13,13 +13,15 @@ grouped by edition. Their histories are merged into this repository.
 
 - LM Studio edition host skill (`skills/vdgg-lmstudio/`): a thin wrapper that runs the LM
   Studio edition (its SKILL.md and the `vdgg-loop.sh` gates) from a Claude Code /
-  ClaudeQwen host when the user says "VDGG LMStudio", "VDGGVLStudio" or
+  ClaudeQwen / Antigravity host when the user says "VDGG LMStudio", "VDGGVLStudio" or
   `/vdgg-lmstudio`. Resolves the repo through `VDGG_REPO` (default
   `$HOME/Project/tamekuniz/VibesDeGoGo`) and the core through `VDGG_CODEX_SKILL_DIR`
-  (default `<repo>/.agents/skills/vibesdegogo`); state stays in `.codex/`, the host
-  hooks stay inert, and existing editions are unchanged. Install into each
-  host's skills directory, e.g. `cp -R skills/vdgg-lmstudio "$HOME/.claude-qwen/skills/"`
-  (Claude Code: `$HOME/.claude/skills/`).
+  (default `<repo>/.agents/skills/vibesdegogo`); state stays in `.codex/` — host hooks
+  stay inert on Claude Code / ClaudeQwen and overlay the same gates on Antigravity —
+  and existing editions are unchanged. Install: copy `skills/vdgg-lmstudio/` into each
+  host's skills directory (Claude Code `$HOME/.claude/skills/`, ClaudeQwen
+  `$HOME/.claude-qwen/skills/`); Antigravity picks it up through the symlink at
+  `antigravity/skills/vdgg-lmstudio`.
 
 - LM Studio edition loop tools (`lmstudio/skills/vibesdegogolmstudio/scripts/vdgg-loop.sh`),
   porting the gate features to the hook-less edition as wrapper commands the
