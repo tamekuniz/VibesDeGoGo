@@ -28,7 +28,9 @@ brew install jq
   Most of the tree is edition-specific, but six files are shared verbatim — see
   "Files Shared Between Editions" below.
 - `.codex/hooks.json`: Codex project-local hook registration.
-- `tests/`: zero-dependency smoke tests for both editions.
+- `pi/`: pi / Qwen adapter reusing the Codex edition's state/evidence/hooks.
+- `antigravity/`: Antigravity native plugin (`plugin.json`, `hooks.json`, adapter scripts, and `vibesdegogo-agy` skill) reusing the Codex edition's state/evidence/hooks.
+- `tests/`: zero-dependency smoke tests for all editions.
 
 ## Running Tests
 
@@ -70,12 +72,13 @@ When changing names or comments:
 
 ## Files Shared Between Editions
 
-Seven files exist under both `skills/vibesdegogo/` and
+Eight files exist under both `skills/vibesdegogo/` and
 `.agents/skills/vibesdegogo/` and must stay byte-identical:
 
 - `scripts/vdgg-llm-start.sh`
 - `scripts/vdgg-exec-claude.sh`
 - `scripts/vdgg-exec-codex.sh`
+- `scripts/vdgg-exec-agy.sh`
 - `scripts/vdgg-evidence.sh`
 - `references/servers-conf.md`
 - `references/servers.conf.example`
@@ -91,7 +94,7 @@ editions on purpose. To check them all by hand:
 
 ```bash
 for f in scripts/vdgg-llm-start.sh scripts/vdgg-exec-claude.sh \
-         scripts/vdgg-exec-codex.sh scripts/vdgg-evidence.sh references/servers-conf.md \
+         scripts/vdgg-exec-codex.sh scripts/vdgg-exec-agy.sh scripts/vdgg-evidence.sh references/servers-conf.md \
          references/servers.conf.example references/local-inference-setup.md; do
   cmp "skills/vibesdegogo/$f" ".agents/skills/vibesdegogo/$f" || echo "OUT OF SYNC: $f"
 done

@@ -15,12 +15,14 @@ bash と jq のみ。アカウント・鍵・テレメトリなし。MIT。
 
 ## エディション
 
-このリポジトリには、ワークフローを共有しつつ対象エージェントが異なる4つのエディションが入っています。
+このリポジトリには、ワークフローを共有しつつ対象エージェントが異なる5つのエディションが入っています。
 
 - **for Claude Code** ── `skills/vibesdegogo/`、`hooks/hooks.json`、`.claude-plugin/`
 - **for Codex** ── `.agents/skills/vibesdegogo/`、`.codex/hooks.json`
 - **for pi / Qwen** ── `pi/`。起動と必要条件は [pi版README](pi/README.md) を参照。
 - **for LM Studio** ── `lmstudio/`。プラグインとスキル、Formation の参考パターンは [LM Studio版README](lmstudio/README.md) を参照。
+- **for Antigravity** ── `antigravity/`。Codex版の state / evidence / hooks を再利用する Antigravity ネイティブプラグイン。導入手順は [antigravity/README.md](antigravity/README.md) を参照。
+- **vdgg-watch** ── `skills/vdgg-watch/`。エディションではなく姉妹スキル。寝ている間も1つの目標を見張り、前提が崩れたときだけ根拠つきの修正案を出す。
 
 導入は独立しています。使う方だけ入れても、複数入れてもかまいません。
 
@@ -49,7 +51,7 @@ bash と jq のみ。アカウント・鍵・テレメトリなし。MIT。
   executors/gemma.conf
 ```
 
-委譲する席だけを1行ずつ書きます。書かなかった席は inline（現在のエージェント）のまま。`*` は非対話席（3, 4, 6, 6R, 7）への一括指定で、組み込みの `claude` / `codex` には model と effort を任意で付けられます。
+委譲する席だけを1行ずつ書きます。書かなかった席は inline（現在のエージェント）のまま。`*` は非対話席（3, 4, 6, 6R, 7）への一括指定で、組み込みの `claude` / `codex` / `agy` には model と effort を任意で付けられます（`agy` は Google AI Pro / Ultra のサブスク枠で動く Antigravity CLI）。
 
 ```text
 # formations/local-balanced.conf
@@ -134,7 +136,7 @@ lmstudio/
 tests/
 ```
 
-2つのツリー間で意図的に重複していて、byte 一致を保つ必要があるファイルが7本あります。executor wrapper 3本（`vdgg-llm-start.sh`、`vdgg-exec-claude.sh`、`vdgg-exec-codex.sh`）、証拠ゲートのライブラリ（`vdgg-evidence.sh`）、共有 reference 3本（`servers-conf.md`、`servers.conf.example`、`local-inference-setup.md`）です。[CONTRIBUTING.ja.md](CONTRIBUTING.ja.md) を参照してください。
+2つのツリー間で意図的に重複していて、byte 一致を保つ必要があるファイルが8本あります。executor wrapper 4本（`vdgg-llm-start.sh`、`vdgg-exec-claude.sh`、`vdgg-exec-codex.sh`、`vdgg-exec-agy.sh`）、証拠ゲートのライブラリ（`vdgg-evidence.sh`）、共有 reference 3本（`servers-conf.md`、`servers.conf.example`、`local-inference-setup.md`）です。[CONTRIBUTING.ja.md](CONTRIBUTING.ja.md) を参照してください。
 
 ## インストール：Claude Code 版
 

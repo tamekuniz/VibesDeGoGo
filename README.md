@@ -15,12 +15,14 @@ bash + jq. No account, keys, or telemetry. MIT.
 
 ## Editions
 
-This repository holds four editions that share the workflow but target different agents:
+This repository holds five editions that share the workflow but target different agents:
 
 - **for Claude Code** — `skills/vibesdegogo/`, `hooks/hooks.json`, `.claude-plugin/`
 - **for Codex** — `.agents/skills/vibesdegogo/`, `.codex/hooks.json`
 - **for pi / Qwen** — `pi/`. See the [pi edition setup](pi/README.md) for launcher and requirements.
 - **for LM Studio** — `lmstudio/`. See the [LM Studio edition setup](lmstudio/README.md) for plugin, skill, and Formation pattern.
+- **for Antigravity** — `antigravity/`. Native Antigravity plugin (`plugin.json` + `hooks.json`) that reuses the Codex edition's state/evidence/hooks. See [antigravity/README.md](antigravity/README.md).
+- **vdgg-watch** — `skills/vdgg-watch/`. A sister skill, not an edition: it watches one goal while you sleep and speaks up only when a premise breaks, with evidence and a proposed fix.
 
 They are installed independently. Install only the edition you use, or any combination.
 
@@ -49,7 +51,7 @@ A named Formation can assign any AI to each Step. Trusted configuration lives ou
   executors/gemma.conf
 ```
 
-One line per delegated seat; unlisted seats stay inline (the current agent). `*` assigns the non-interactive seats (3, 4, 6, 6R, 7) at once, and the builtins `claude` / `codex` take optional model and effort tokens:
+One line per delegated seat; unlisted seats stay inline (the current agent). `*` assigns the non-interactive seats (3, 4, 6, 6R, 7) at once, and the builtins `claude` / `codex` / `agy` take optional model and effort tokens (`agy` is Antigravity CLI on a Google AI Pro / Ultra subscription):
 
 ```text
 # formations/local-balanced.conf
@@ -134,7 +136,7 @@ lmstudio/
 tests/
 ```
 
-Seven files are duplicated between the two trees on purpose and must stay byte-identical: the three executor wrappers (`vdgg-llm-start.sh`, `vdgg-exec-claude.sh`, `vdgg-exec-codex.sh`), the evidence-gate library (`vdgg-evidence.sh`) and the three shared references (`servers-conf.md`, `servers.conf.example`, `local-inference-setup.md`). See [CONTRIBUTING.md](CONTRIBUTING.md).
+Eight files are duplicated between the two trees on purpose and must stay byte-identical: the four executor wrappers (`vdgg-llm-start.sh`, `vdgg-exec-claude.sh`, `vdgg-exec-codex.sh`, `vdgg-exec-agy.sh`), the evidence-gate library (`vdgg-evidence.sh`) and the three shared references (`servers-conf.md`, `servers.conf.example`, `local-inference-setup.md`). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Install: Claude Code edition
 
