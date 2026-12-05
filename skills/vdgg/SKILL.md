@@ -1,11 +1,11 @@
 ---
-name: vdgg-lmstudio
-description: "宿主（Claude Code / ClaudeQwen / Antigravity / pi・Qwen / Codex）上で VibesDeGoGo の LM Studio 版エディション（ループツール・メトロノーム・顧問業務・TASK_SIZE ゲート）を回す薄いラッパー。ユーザーが `/vdgg-lmstudio` と打つか「VDGG LMStudio」「VDGGVLStudio」と明示したときだけ起動する。"
+name: vdgg
+description: "VDGGの主エディション。宿主（Claude Code / ClaudeQwen / Antigravity / pi・Qwen / Codex）上で LM Studio 版系統（ループツール・メトロノーム・顧問業務・TASK_SIZE ゲート）を回す薄いラッパー。ユーザーが `/vdgg` と打つか「VDGG」「VDGG LMStudio」「VDGGVLStudio」と明示したときだけ起動する。hook 強制の原本は VDGG Legacy（`/vibesdegogo`）。"
 ---
 
-# vdgg-lmstudio
+# vdgg
 
-LM Studio 版エディションの手順を、LM Studio 以外の宿主（Claude Code / ClaudeQwen / Antigravity / pi・Qwen / Codex）で回す参照ラッパー。手順本体とゲートは複製しない — エディション契約を Read して従い、状態遷移は `vdgg-loop.sh` 経由にする。
+VDGGの主エディション。LM Studio 版系統の手順を、LM Studio 以外の宿主（Claude Code / ClaudeQwen / Antigravity / pi・Qwen / Codex）で回す参照ラッパー。手順本体とゲートは複製しない — エディション契約を Read して従い、状態遷移は `vdgg-loop.sh` 経由にする。
 
 ## 解決（Bash / run_command ごとに先頭で）
 
@@ -13,7 +13,7 @@ LM Studio 版エディションの手順を、LM Studio 以外の宿主（Claude
 
 ```bash
 VDGG_REPO="${VDGG_REPO:-$HOME/Project/tamekuniz/VibesDeGoGo}"
-[ -d "$VDGG_REPO" ] || { echo "vdgg-lmstudio: VDGG repo が見つからない — VDGG_REPO を設定せよ" >&2; exit 69; }
+[ -d "$VDGG_REPO" ] || { echo "vdgg: VDGG repo が見つからない — VDGG_REPO を設定せよ" >&2; exit 69; }
 export VDGG_CODEX_SKILL_DIR="${VDGG_CODEX_SKILL_DIR:-$VDGG_REPO/.agents/skills/vibesdegogo}"
 export VDGG_CWD="${VDGG_CWD:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 ```
@@ -38,7 +38,7 @@ state は作業リポジトリの `.codex/` に書かれる。現在地は `vdgg
 ## 宿主側の補完（LM Studio にあるものが無い分）
 
 - **plugin 注入が無い**: LM Studio のプラグインは毎 user メッセージへ `[Step ...]` ブロックを前置するが、この宿主には無い。現在 Step の詳細は `vdgg-loop.sh status` と `.codex/` 配の state ファイル直読みで得る。Step 0–9 の定義は宿主側の VDGG スキル（`vibesdegogo` / `vibesdegogo-pi`、無ければ `$VDGG_REPO/skills/vibesdegogo/SKILL.md` の該当 Step 節）を参照する。
-- **hook は宿主で役割が違う**: Claude Code / ClaudeQwen の vdgg-hook-* が見るのは本家セッションの `.claude/` 配 state ファイルで、state が `.codex/` にある本フローでは素通し。Codex（`~/.agents` 側の vdgg-hook-*）・Antigravity（vdgg-agy-* hooks）・pi（vdgg.mjs 拡張）は、同じ `.codex/` state へ Codex 版の証拠ゲートを強制する — 競合ではなく overlay（宿主の証拠ゲート＋ラッパーの freeze / acceptance / メトロノーム）で、両層が補完的に効く。同一セッションで本家の `vdgg_state_init`（.claude 側）を二重に起動しない — 状態機械が分岐する。
+- **hook は宿主で強制する**: Claude Code / ClaudeQwen では hook が系統2つ — Legacy セッション（`.claude` state）は vdgg-hook-* が、本フロー（`.codex` state）は `~/.agents` 側の vdgg-hook-* が強制する（settings に配線済み）。Antigravity の vdgg-agy-* hooks・pi の vdgg.mjs 拡張・Codex の vdgg-hook-* も同じ `.codex/` state へ Codex 版の証拠ゲートを overlay する。同一セッションで Legacy の `vdgg_state_init`（.claude 側）を二重に起動しない — 状態機械が分岐する。
 
 ## Formation
 

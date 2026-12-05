@@ -2,7 +2,7 @@
 set -eu
 edition=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 core="$edition/../.agents/skills/vibesdegogo"
-lmhost="$edition/../skills/vdgg-lmstudio"
+lmhost="$edition/../skills/vdgg"
 lmedition="$edition/../lmstudio/skills/vibesdegogolmstudio"
 pi_bin=${VDGG_PI_BIN:-pi}
 qwenmagi=${QWENMAGI_SKILL_DIR:-$HOME/.agents/skills/qwenmagi}

@@ -11,18 +11,22 @@ grouped by edition. Their histories are merged into this repository.
 
 ### Added
 
-- LM Studio edition host skill (`skills/vdgg-lmstudio/`): a thin wrapper that runs the LM
-  Studio edition (its SKILL.md and the `vdgg-loop.sh` gates) from a Claude Code /
-  ClaudeQwen / Antigravity / pi (Qwen) / Codex host when the user says "VDGG LMStudio",
-  "VDGGVLStudio" or `/vdgg-lmstudio`. Resolves the repo through `VDGG_REPO` (default
+- VDGG host skill (`skills/vdgg/`, the primary entry; formerly `skills/vdgg-lmstudio/`):
+  a thin wrapper that runs the LM Studio edition lineage (its SKILL.md and the
+  `vdgg-loop.sh` gates) from a Claude Code / ClaudeQwen / Antigravity / pi (Qwen) /
+  Codex host when the user says "VDGG", types `/vdgg`, "VDGG LMStudio" or
+  "VDGGVLStudio". Resolves the repo through `VDGG_REPO` (default
   `$HOME/Project/tamekuniz/VibesDeGoGo`) and the core through `VDGG_CODEX_SKILL_DIR`
-  (default `<repo>/.agents/skills/vibesdegogo`); state stays in `.codex/` — host hooks
-  stay inert on Claude Code / ClaudeQwen and overlay the same gates on Antigravity, pi
-  and Codex. Install: copy `skills/vdgg-lmstudio/` into each host's skills directory
-  (Claude Code `$HOME/.claude/skills/`, ClaudeQwen `$HOME/.claude-qwen/skills/`, Codex
-  `$HOME/.agents/skills/`); Antigravity picks it up through the symlink at
-  `antigravity/skills/vdgg-lmstudio`, and pi through the extra `--skill` that
-  `pi/vdgg-pi.sh` now loads (plus its resource check).
+  (default `<repo>/.agents/skills/vibesdegogo`); state stays in `.codex/`. The
+  hook-enforced original moves to "VDGG Legacy" (`skills/vibesdegogo/`,
+  `.agents/skills/vibesdegogo/`; triggers "VDGG Legacy" / `/vibesdegogo`). Claude
+  hosts gain a second hook wiring: the `~/.agents` (Codex-edition) hooks enforce the
+  `.codex/` state, so wrapper sessions are mechanically enforced there too
+  (Antigravity / pi / Codex already overlay their own hooks). Install: copy
+  `skills/vdgg/` into each host's skills directory (Claude Code `$HOME/.claude/skills/`,
+  ClaudeQwen `$HOME/.claude-qwen/skills/`, Codex `$HOME/.agents/skills/`); Antigravity
+  picks it up through the symlink at `antigravity/skills/vdgg`, and pi through the
+  extra `--skill` that `pi/vdgg-pi.sh` loads (plus its resource check).
 
 - LM Studio edition loop tools (`lmstudio/skills/vibesdegogolmstudio/scripts/vdgg-loop.sh`),
   porting the gate features to the hook-less edition as wrapper commands the

@@ -1,6 +1,6 @@
 ---
 name: vibesdegogo
-description: "Use VibesDeGoGo! for Codex when the user asks Codex to carry coding work through requirements, investigation, planning, implementation, verification, progress reporting, and commit/PR with safety stops."
+description: "Use VibesDeGoGo! for Codex when the user asks Codex to carry coding work through requirements, investigation, planning, implementation, verification, progress reporting, and commit/PR with safety stops. VDGG Legacy — the hook-enforced original; plain \"VDGG\" launches the `vdgg` wrapper skill instead."
 version: 0.4.0
 ---
 

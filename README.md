@@ -22,6 +22,7 @@ This repository holds five editions that share the workflow but target different
 - **for pi / Qwen** — `pi/`. See the [pi edition setup](pi/README.md) for launcher and requirements.
 - **for LM Studio** — `lmstudio/`. See the [LM Studio edition setup](lmstudio/README.md) for plugin, skill, and Formation pattern.
 - **for Antigravity** — `antigravity/`. Native Antigravity plugin (`plugin.json` + `hooks.json`) that reuses the Codex edition's state/evidence/hooks. See [antigravity/README.md](antigravity/README.md).
+- **vdgg** — `skills/vdgg/`. The primary VDGG entry, not an edition: a thin wrapper that runs the LM Studio edition lineage (loop tools, metronome, TASK_SIZE gates) on any of the hosts above, triggered by "VDGG" / `/vdgg`. The hook-enforced original (`skills/vibesdegogo/`) is "VDGG Legacy".
 - **vdgg-watch** — `skills/vdgg-watch/`. A sister skill, not an edition: it watches one goal while you sleep and speaks up only when a premise breaks, with evidence and a proposed fix.
 
 They are installed independently. Install only the edition you use, or any combination.
@@ -167,6 +168,8 @@ Copy the skill folder into Claude Code's skills directory:
 ```bash
 mkdir -p "$HOME/.claude/skills"
 cp -R skills/vibesdegogo "$HOME/.claude/skills/vibesdegogo"
+# The primary VDGG wrapper, if you use it:
+cp -R skills/vdgg "$HOME/.claude/skills/vdgg"
 ```
 
 Then register the hooks shown in:
