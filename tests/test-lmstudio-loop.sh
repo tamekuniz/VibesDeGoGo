@@ -73,6 +73,34 @@ assert_eq "2" "$HIST_LINES" "history log has both freeze lines"
 STATUS=$(run_loop advance 5 task-selected)
 assert_exit_code 0 "$STATUS" "transition passes after re-freeze"
 
+# --- plan size gate (TASK_SIZE) -----------------------------------------------
+write_todo_bad() {
+    printf '## T1: first change\n\n### Location\n`src/a.sh:1`\n\n### Location\n`src/b.sh:1`\n\n### Intent\ntwo places in one task\n\n## T2: second change\n\n### Location\n`src/c.sh:1`\n\n### Intent\none place\n' > "$BOX/tasks/vdgg/$ID/todo.md"
+}
+write_todo_small() {
+    printf '## T1: first change\n\n### Location\n`src/a.sh:1`\n\n### Intent\none place\n\n## T2: second change\n\n### Location\n`src/c.sh:1`\n\n### Intent\none place\n' > "$BOX/tasks/vdgg/$ID/todo.md"
+}
+printf 'TASK_SIZE=1\n' > "$BOX/.vdgg-target"
+write_todo_bad
+STATUS=$(run_loop advance 5 task-selected)
+assert_exit_code 1 "$STATUS" "TASK_SIZE blocks an oversized task"
+assert_contains "$(cat /tmp/vdgg-loop-test.err)" "TASK_SIZE=1" "block names the cap"
+assert_contains "$(cat /tmp/vdgg-loop-test.err)" "T1" "block names the offending task"
+write_todo_small
+STATUS=$(run_loop advance 5 task-selected)
+assert_exit_code 0 "$STATUS" "compliant plan passes the gate"
+
+# per-formation override: TASK_SIZE_<formation> wins over TASK_SIZE
+sed -i.bak 's/^formation=$/formation=qwen/' "$BOX/.codex/.vdgg-state-$ID" && rm -f "$BOX/.codex/.vdgg-state-$ID.bak"
+printf 'TASK_SIZE=9\nTASK_SIZE_qwen=1\n' > "$BOX/.vdgg-target"
+write_todo_bad
+STATUS=$(run_loop advance 5 task-selected)
+assert_exit_code 1 "$STATUS" "formation-scoped cap applies"
+write_todo_small
+STATUS=$(run_loop advance 5 task-selected)
+assert_exit_code 0 "$STATUS" "compliant plan passes the formation-scoped gate"
+rm "$BOX/.vdgg-target"
+
 # --- interventions -------------------------------------------------------------
 printf '## I-1: stop touching that module\nuse the adapter instead\n' > "$BOX/tasks/vdgg/$ID/interventions.md"
 STATUS=$(run_loop advance 6 implementing)
