@@ -167,6 +167,40 @@ STATUS=$(run_loop watch-tick)
 assert_exit_code 0 "$STATUS" "tick with a watchdog AI succeeds"
 assert_contains "$(cat "$BOX/tasks/vdgg/$ID/watchlog.md")" "VERDICT: INTERVENE" "AI consult lands in the watchlog"
 
+# --- status / auto-resume / mine ----------------------------------------------
+STATUS=$(run_loop status)
+assert_exit_code 0 "$STATUS" "status runs"
+OUT=$(cat /tmp/vdgg-loop-test.out)
+assert_contains "$OUT" "watch_verdict=" "status shows the pulse card"
+assert_contains "$OUT" "freeze=" "status shows the freeze state"
+assert_contains "$OUT" "acceptance_loop=" "status shows the acceptance state"
+
+printf 'WATCH_BEAT_LIVE=1\nWATCH_STALL=1\nWATCH_LLM_CMD=echo "VERDICT: INTERVENE check the tests first"\nWATCH_RESUME=on\nWATCH_RESUME_CMD=true\n' > "$BOX/.vdgg-target"
+STATUS=$(run_loop watch-tick)
+assert_exit_code 0 "$STATUS" "auto-resume tick succeeds"
+assert_contains "$(cat "$BOX/tasks/vdgg/$ID/interventions.md")" "I-watch-" "INTERVENE lands in interventions.md"
+assert_contains "$(cat "$BOX/tasks/vdgg/$ID/watchlog.md")" "resume=intervened" "watchlog records the intervention"
+assert_contains "$(cat "$BOX/tasks/vdgg/$ID/watchlog.md")" "resume=cmd" "WATCH_RESUME_CMD ran"
+STATUS=$(run_loop watch-tick)
+assert_contains "$(cat "$BOX/tasks/vdgg/$ID/watchlog.md")" "resume=skip-dup" "identical nudge is deduplicated"
+STATUS=$(run_loop advance 8 progress)
+assert_exit_code 1 "$STATUS" "the metronome nudge blocks the next transition"
+assert_contains "$(cat /tmp/vdgg-loop-test.err)" "I-watch" "the block names the nudge"
+
+STATUS=$(run_loop mine)
+assert_exit_code 0 "$STATUS" "mine runs with the advisor AI"
+assert_file_exists "$BOX/tasks/vdgg/improvements/lesson-candidates.md" "lesson candidates file written"
+assert_contains "$(cat "$BOX/tasks/vdgg/improvements/lesson-candidates.md")" "## Mining" "mining section appended"
+
+# gate-ahead: force the state file to step 4 and give an ALIVE pulse; a
+# missing todo.md must surface as a gate-ahead block in the watchlog.
+sed -i.bak 's/^step=.*/step=4/' "$BOX/.codex/.vdgg-state-$ID" && rm -f "$BOX/.codex/.vdgg-state-$ID.bak"
+printf 'WATCH_LLM_CMD=echo "VERDICT: LEAVE"\n' > "$BOX/.vdgg-target"
+STATUS=$(run_loop beat)
+STATUS=$(run_loop watch-tick)
+assert_exit_code 0 "$STATUS" "alive tick succeeds"
+assert_contains "$(cat "$BOX/tasks/vdgg/$ID/watchlog.md")" "gate-ahead step=4" "gate-ahead advice logged on the alive pulse"
+
 STATUS=$(run_loop beat)
 assert_exit_code 0 "$STATUS" "beat passes"
 assert_file_exists "$BOX/.codex/.vdgg-beat-$ID" "beat file touched"

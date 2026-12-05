@@ -18,6 +18,14 @@
 #   bash vdgg-loop.sh interventions            # list pending interventions
 #   bash vdgg-loop.sh watch-status             # pulse card (no logging)
 #   bash vdgg-loop.sh watch-tick               # pulse + watchlog + watchdog-AI consult
+#   bash vdgg-loop.sh status                   # one-screen session overview
+#   bash vdgg-loop.sh mine                     # lesson mining -> improvements/lesson-candidates.md
+#
+# Auto-resume (opt-in): with WATCH_RESUME=on, an INTERVENE verdict from the
+# watchdog AI is written into tasks/vdgg/{id}/interventions.md as a new
+# `## I-watch-<ts>` entry (the worker gate forces it to be digested), and
+# WATCH_RESUME_CMD is run once so a host CLI can wake the worker. Near-
+# identical nudges are deduplicated.
 #
 # Metronome: the wrapper commands touch a beat file; a cron'd `watch-tick`
 # (or a human) reads the vitals and logs ALIVE / IDLE / SUSPECT / DEAD.
@@ -462,6 +470,9 @@ vdgg_lm_cmd_watch_tick() {
         "$ts" "$ID" "$verdict" "$age" "$moved" >> "$TASKS/watchlog.md"
     printf 'fingerprint=%s\nlast_tick=%s\n' "$fp" "$ts" > "$SIDE/.vdgg-watch-$ID"
     if [ "$verdict" != SUSPECT ] && [ "$verdict" != DEAD ]; then
+        if [ "$verdict" = ALIVE ]; then
+            vdgg_lm_gate_ahead
+        fi
         return 0
     fi
     cmd=$(vdgg_lm_cfg_raw WATCH_LLM_CMD)
@@ -489,6 +500,140 @@ vdgg_lm_cmd_watch_tick() {
             printf '---\n'
         } >> "$TASKS/watchlog.md"
     fi
+    vdgg_lm_auto_resume "$out" "$ts"
+    return 0
+}
+
+# Gate-ahead advice: while ALIVE, run the deterministic core pre-check for the
+# gate the session is about to face and log problems to the watchlog. Advice
+# only — it never blocks; the worker (or a human) reads the watchlog.
+vdgg_lm_gate_ahead() {
+    local step out ts
+    step=$(sed -n 's/^step=//p' "$STATE" 2>/dev/null | head -1)
+    case "$step" in 3|4) ;; *) return 0 ;; esac
+    core_state || return 0
+    out=""
+    if [ "$step" = "3" ]; then
+        out=$(vdgg_check_investigation 2>&1 || true)
+    else
+        out=$(vdgg_check_plan 2>&1 || true)
+    fi
+    [ -n "$out" ] || return 0
+    ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    {
+        printf '%s gate-ahead step=%s issues:\n' "$ts" "$step"
+        printf '%s\n' "$out"
+        printf -- '---\n'
+    } >> "$TASKS/watchlog.md"
+}
+
+# Auto-resume: when the watchdog AI said INTERVENE and the human opted in
+# (WATCH_RESUME=on), push the instruction through the interventions channel
+# (the gate forces the worker to digest it) and run WATCH_RESUME_CMD once.
+# Dedup: a nudge whose text matches the last one is skipped.
+vdgg_lm_auto_resume() { # consult_output ts
+    local out="$1" ts="$2" resume resume_cmd instruction prev
+    printf '%s' "$out" | grep -q 'VERDICT: *INTERVENE' || return 0
+    resume=$(vdgg_lm_cfg_raw WATCH_RESUME)
+    [ "$resume" = "on" ] || {
+        printf '%s resume=off (WATCH_RESUME=on enables auto-resume)\n' "$ts" >> "$TASKS/watchlog.md"
+        return 0
+    }
+    instruction=$(printf '%s\n' "$out" | grep -v 'VERDICT:' | grep '[^[:space:]]' | head -2 | tr '\n' ' ' | sed -E 's/^ +| +$//g')
+    [ -n "$instruction" ] || instruction="the watchdog flagged this session as stuck without detail -- review tasks/vdgg/$ID/watchlog.md and pick a different approach"
+    prev=$(cat "$SIDE/.vdgg-nudge-$ID" 2>/dev/null || true)
+    if [ "$prev" = "$instruction" ]; then
+        printf '%s resume=skip-dup (same nudge as before)\n' "$ts" >> "$TASKS/watchlog.md"
+        return 0
+    fi
+    printf '%s\n' "$instruction" > "$SIDE/.vdgg-nudge-$ID"
+    mkdir -p "$TASKS"
+    printf '\n## I-watch-%s: metronome nudge\n%s\n' "$ts" "$instruction" >> "$TASKS/interventions.md"
+    printf '%s resume=intervened wrote I-watch-%s\n' "$ts" "$ts" >> "$TASKS/watchlog.md"
+    resume_cmd=$(vdgg_lm_cfg_raw WATCH_RESUME_CMD)
+    if [ -n "$resume_cmd" ]; then
+        sh -c "$resume_cmd" >/dev/null 2>&1 || true
+        printf '%s resume=cmd ran WATCH_RESUME_CMD\n' "$ts" >> "$TASKS/watchlog.md"
+    fi
+    return 0
+}
+
+# --- status / mine -------------------------------------------------------------
+
+# One-screen overview: pulse card + every gate's state, all deterministic.
+vdgg_lm_cmd_status() {
+    need_session
+    local live stall sidecar frozen pend adv
+    live=$(vdgg_lm_cfg WATCH_BEAT_LIVE 180)
+    stall=$(vdgg_lm_cfg WATCH_STALL 3600)
+    vdgg_lm_watch_verdict "$live" "$stall"
+    if [ -f "$SIDE/.vdgg-requirements-$ID.sha256" ]; then
+        if vdgg_lm_freeze_gate 2>/dev/null; then frozen=ok; else frozen=DRIFT; fi
+    else
+        frozen=none
+    fi
+    printf 'freeze=%s\n' "$frozen"
+    pend=$(vdgg_lm_cmd_interventions)
+    printf '%s\n' "$pend"
+    sidecar="$SIDE/.vdgg-stuck-$ID"
+    adv=$(sed -n 's/^consecutive_stuck=//p' "$sidecar" 2>/dev/null | head -1)
+    printf 'stuck_consecutive=%s\n' "${adv:-0}"
+    local loop verdict
+    loop=$(vdgg_lm_loop_count)
+    verdict="$SIDE/.vdgg-acceptance-$ID-$loop"
+    if [ -f "$verdict" ]; then
+        printf 'acceptance_loop=%s passed=%s/%s all_passed=%s\n' "$loop" \
+            "$(vdgg_lm_verdict_field passed "$verdict")" \
+            "$(vdgg_lm_verdict_field items "$verdict")" \
+            "$(vdgg_lm_verdict_field all_passed "$verdict")"
+    else
+        printf 'acceptance_loop=%s verdict=none\n' "$loop"
+    fi
+}
+
+# Lesson mining (advisor work): digest friction from THIS session (dead ends,
+# watch verdicts, failed acceptance) plus the last lines of other sessions'
+# dead-ends, then ask the watchdog AI for <=3 reusable lesson candidates when
+# one is configured; with no AI the digest alone is the prompt -- the worker
+# agent derives the lessons itself. Candidates land in
+# tasks/vdgg/improvements/lesson-candidates.md; promoting one into the skill
+# body remains a human decision.
+vdgg_lm_cmd_mine() {
+    need_session
+    local dir digest cand ts out
+    dir="$ROOT/tasks/vdgg"
+    cand="$dir/improvements/lesson-candidates.md"
+    ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    digest=$(printf -- '--- dead-ends (%s) ---\n%s\n--- watch verdicts (%s) ---\n%s\n--- acceptance verdicts (%s) ---\n%s\n--- other sessions dead-end tails ---\n%s\n' \
+        "$ID" "$(tail -40 "$TASKS/dead-ends.md" 2>/dev/null)" \
+        "$ID" "$(grep 'verdict=\|consult\|gate-ahead\|resume=' "$TASKS/watchlog.md" 2>/dev/null | tail -20)" \
+        "$ID" "$(grep -h '^Result: FAIL\|all_passed=0' "$dir"/*/review/acceptance-*.md 2>/dev/null | tail -10)" \
+        "$(find "$dir" -maxdepth 2 -name 'dead-ends.md' ! -path "*/$ID/*" -exec sh -c 'printf "[%s] " "$1"; tail -5 "$1"' _ {} \; 2>/dev/null | tail -10)")
+    mkdir -p "$dir/improvements"
+    local cmd base model prompt
+    cmd=$(vdgg_lm_cfg_raw WATCH_LLM_CMD)
+    base=$(vdgg_lm_cfg_raw WATCH_API_BASE)
+    model=$(vdgg_lm_cfg_raw WATCH_MODEL)
+    out=""
+    if [ -n "$cmd" ] || { [ -n "$base" ] && [ -n "$model" ]; }; then
+        prompt=$(printf 'You are the VDGG advisor. From this friction digest of coding-agent sessions, extract at most 3 reusable lesson candidates for the VDGG workflow itself (not project-specific notes). Each lesson: one imperative line, then one line of evidence. Format: LESSON: <line>\nEVIDENCE: <line>\n\nDigest:\n%s\n' "$digest")
+        if [ -n "$cmd" ]; then
+            out=$(printf '%s\n' "$prompt" | sh -c "$cmd" 2>/dev/null | head -c 4000)
+        elif command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+            out=$(jq -n --arg m "$model" --arg p "$prompt" '{model:$m,messages:[{role:"user",content:$p}]}' \
+                | curl -s --max-time 120 -X POST "$base/chat/completions" -H 'Content-Type: application/json' -d @- 2>/dev/null \
+                | jq -r '.choices[0].message.content // empty' 2>/dev/null | head -c 4000)
+        fi
+    fi
+    {
+        printf '\n## Mining %s (session %s)\n\n' "$ts" "$ID"
+        if [ -n "$out" ]; then
+            printf '%s\n\n_status: candidate (AI) -- human must promote or discard_\n' "$out"
+        else
+            printf 'No watchdog AI configured. The worker agent should read the digest in the watchlog and append lessons by hand.\n_digest follows_\n\n```\n%s\n```\n\n_status: candidate (manual) -- human must promote or discard_\n' "$digest"
+        fi
+    } >> "$cand"
+    printf 'vdgg-loop: mined to tasks/vdgg/improvements/lesson-candidates.md\n'
     return 0
 }
 
@@ -540,6 +685,8 @@ case "$cmd" in
     interventions)   vdgg_lm_cmd_interventions ;;
     watch-status)    vdgg_lm_cmd_watch_status ;;
     watch-tick)      vdgg_lm_cmd_watch_tick ;;
+    status)          vdgg_lm_cmd_status ;;
+    mine)            vdgg_lm_cmd_mine ;;
     help|*)
         awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"
         ;;
