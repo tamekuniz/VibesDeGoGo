@@ -1,0 +1,8 @@
+{
+  "type": "plugin",
+  "runner": "node",
+  "owner": "tamekuniz",
+  "name": "vdgg",
+  "revision": 1,
+  "tags": ["lmstudio", "lmstudio-plugin", "vdgg", "vibesdegogo", "coding", "agents"]
+}

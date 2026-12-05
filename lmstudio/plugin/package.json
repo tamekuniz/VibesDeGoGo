@@ -1,0 +1,15 @@
+{
+  "name": "lms-plugin-vdgg",
+  "version": "0.1.0",
+  "description": "VibesDeGoGo! — state-and-hook coding workflow composition layer for LM Studio (Bionic). Injects the current VDGG state and Step instruction into every user message.",
+  "main": "index.js",
+  "scripts": {
+    "dev": "lms dev",
+    "install-plugin": "lms dev --install"
+  },
+  "author": "tamekuniz",
+  "license": "MIT",
+  "dependencies": {
+    "@lmstudio/sdk": "^2.1.0"
+  }
+}

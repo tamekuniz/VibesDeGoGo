@@ -11,6 +11,43 @@ grouped by edition. Their histories are merged into this repository.
 
 ### Added
 
+- LM Studio edition loop tools (`lmstudio/skills/vibesdegogolmstudio/scripts/vdgg-loop.sh`),
+  porting the gate features to the hook-less edition as wrapper commands the
+  skill instructs the agent to use (core state helpers are sourced read-only,
+  and no other edition's files change): `advance`/`loop` gate requirements
+  freeze (first `advance 3 investigating` freezes `requirements.md`; drift
+  blocks transitions until `freeze-restore` or a consented `freeze-refreeze`),
+  undigested `interventions.md` entries, per-loop stuck detection with a
+  `dead-ends.md` unblock, and — for `advance 7 verified` — a clean acceptance
+  verdict (from infinitLooper: the ```bash fences under `## Acceptance
+  criteria` are extracted and RUN by `acceptance`, hashed against
+  requirements.md so the bar cannot be lowered after being proven).
+  Metronome (循環構造): the wrapper touches a beat file; `watch-status` /
+  `watch-tick` print and log a deterministic ALIVE / IDLE / SUSPECT / DEAD
+  pulse card (IDLE = a `stopped | ` stop note in status.md), and only for
+  SUSPECT/DEAD consult an optional small watchdog AI (`WATCH_LLM_CMD` or
+  `WATCH_API_BASE`+`WATCH_MODEL`, OpenAI-compatible — host-agnostic) whose
+  answer is advisory and logged to `watchlog.md`. `WATCH_RESUME=on` turns an
+  INTERVENE verdict into a deduplicated `interventions.md` nudge plus one run
+  of `WATCH_RESUME_CMD`; ALIVE pulses at Step 3/4 run the core pre-checks as
+  gate-ahead advice; `status` summarizes every gate; `mine` digests dead ends,
+  watch verdicts and failed acceptance runs into
+  `tasks/vdgg/improvements/lesson-candidates.md` (human promotes). Tests:
+  `tests/test-lmstudio-loop.sh`.
+
+- LM Studio edition (`lmstudio/`; a fourth edition). A plugin (`lmstudio/plugin/`)
+  with a prompt preprocessor that injects the current VDGG state and the
+  current Step instruction into every user message, plus a standard
+  Agent Skills format skill (`lmstudio/skills/vibesdegogolmstudio/SKILL.md`),
+  a resource checker (`lmstudio/vdgg-lmstudio.sh`), and tests
+  (`tests/lmstudio/*.test.mjs`, `tests/test-lmstudio-adapter.sh`).
+  Composition pattern follows the proven `qwenclaude-local` Formation
+  (Claude Code with Qwen as the backend): primary is the local model
+  (`lmstudio` executor), Step 7 (review) is delegated to a separate review
+  model. LM Studio exposes no PreToolUse / PostToolUse / Stop hooks, so the
+  edition is a composition layer, not an enforcement layer — the evidence
+  gates are enforced by procedure and user review, not by hooks.
+
 - Builtin Formation executor `agy` (both editions): Antigravity CLI signed in
   with a Google account, so a seat runs on a Google AI Pro / Ultra
   subscription quota (`7: agy gemini-4-neon-high`, effort

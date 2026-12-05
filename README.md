@@ -15,15 +15,16 @@ bash + jq. No account, keys, or telemetry. MIT.
 
 ## Editions
 
-This repository holds four editions that share the workflow but target different agents:
+This repository holds five editions that share the workflow but target different agents:
 
 - **for Claude Code** — `skills/vibesdegogo/`, `hooks/hooks.json`, `.claude-plugin/`
 - **for Codex** — `.agents/skills/vibesdegogo/`, `.codex/hooks.json`
 - **for pi / Qwen** — `pi/`. See the [pi edition setup](pi/README.md) for launcher and requirements.
+- **for LM Studio** — `lmstudio/`. See the [LM Studio edition setup](lmstudio/README.md) for plugin, skill, and Formation pattern.
 - **for Antigravity** — `antigravity/`. Native Antigravity plugin (`plugin.json` + `hooks.json`) that reuses the Codex edition's state/evidence/hooks. See [antigravity/README.md](antigravity/README.md).
 - **vdgg-watch** — `skills/vdgg-watch/`. A sister skill, not an edition: it watches one goal while you sleep and speaks up only when a premise breaks, with evidence and a proposed fix.
 
-They are installed independently. Install only the edition you use, or both.
+They are installed independently. Install only the edition you use, or any combination.
 
 ## Core Flow
 
@@ -121,6 +122,16 @@ skills/vibesdegogo/
   references/
     codex-setup.md
 .codex/hooks.json
+
+pi/
+  vdgg-pi.sh
+  extensions/
+  skills/vibesdegogo-pi/
+
+lmstudio/
+  vdgg-lmstudio.sh
+  plugin/
+  skills/vibesdegogolmstudio/
 
 tests/
 ```

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import vdgg from '../../pi/extensions/vdgg.mjs';
+import { planningStatus } from '../../pi/extensions/planning.mjs';
 
 const skill = resolve('.agents/skills/vibesdegogo');
 function fixture(t, phase = 'investigating', step = 3) {
@@ -175,4 +176,67 @@ test('explicit abort never auto-resumes an active workflow', t => {
   f.handlers.agent_end({ messages: [] }, { ...f.ctx, signal: { aborted: true } });
   assert.equal(f.sent.length, 0);
   assert.equal(existsSync(join(f.root, '.codex/.vdgg-active')), true);
+});
+
+
+function planningArtifacts(f, complete = true) {
+  const dir = join(f.root, 'tasks/vdgg/test-id');
+  writeFileSync(join(dir,'planning.md'),'## Goal\nOne value\n## Approach\nBounded patch\n## Dependencies\nNone\n## Open questions\nNone\n');
+  const task = id => `## ${id}: change\n### Scope\nChange one value\n### Depends on\nNone\n### Location\n\`source.txt\`\n### Excerpt\n\`\`\`text\nfirst\nsecond\n\`\`\`\n### Intent\nChange first line\n### Expected behavior\nFirst changes; second stays\n### Verification\nCheck both lines\n### Failure check\nThe old value fails the assertion\n### Stop conditions\nNone\n`;
+  writeFileSync(join(dir,'todo.md'),complete?task('T1'):task('T1').replace('### Verification\nCheck both lines\n','')+task('T2'));
+  writeFileSync(join(dir,'progress.md'),'pending\n');
+  return dir;
+}
+function approvePlanning(f, dir) {
+  const s=planningStatus(f.root,{id:'test-id'},skill);
+  writeFileSync(join(dir,'plan-review.md'),JSON.stringify({planning_sha256:s.planning_sha256,todo_sha256:s.todo_sha256,reviewer:'controlled fixture',verdict:'pass',findings:[],tasks:[{id:'T1',verdict:'pass',reason:'One bounded testable behavior',checks:{one_behavior:true,bounded:true,verifiable:true,no_open_design:true}}]}));
+}
+test('pi planning context advances A/C/R and isolates one task', t => {
+  const f=fixture(t,'planning',4);
+  let text=f.handlers.context({messages:[]},f.ctx).messages.at(-1).content;assert.match(text,/Planning stage: 4-A/);
+  planningArtifacts(f,false);text=f.handlers.context({messages:[]},f.ctx).messages.at(-1).content;assert.match(text,/Planning stage: 4-C/);assert.ok(!text.includes('## T2:'));
+  const dir=planningArtifacts(f);text=f.handlers.context({messages:[]},f.ctx).messages.at(-1).content;assert.match(text,/Planning stage: 4-R/);
+  approvePlanning(f,dir);text=f.handlers.context({messages:[]},f.ctx).messages.at(-1).content;assert.match(text,/Planning stage: ready/);
+});
+test('all Step5 paths require complete current planning review', t => {
+  const f=fixture(t,'planning',4);
+  for(const command of ['vdgg_state_advance 5 task-selected','vdgg_state_loop 5 task-selected','vdgg_state_write 5 task-selected 0','vdgg_task_begin "T1: change" source.txt'])assert.match(f.call('bash',{command}).result.reason,/4-A/);
+  const dir=planningArtifacts(f);assert.match(f.call('bash',{command:'vdgg_state_advance 5 task-selected'}).result.reason,/4-R/);
+  approvePlanning(f,dir);const ok=f.call('bash',{command:'vdgg_state_advance 5 task-selected'});assert.equal(ok.result,undefined);assert.equal(existsSync(join(f.root,'.codex/.vdgg-planning-approved-test-id')),true);assert.equal(existsSync(join(dir,'planning-approved.json')),false);f.result(ok.event);
+  writeFileSync(join(dir,'todo.md'),readFileSync(join(dir,'todo.md'),'utf8')+'\n');assert.match(f.call('bash',{command:'vdgg_task_begin "T1: change" source.txt'}).result.reason,/stale/);
+});
+test('same-call plan writes cannot bypass the approved hash gate', t => {
+  const f=fixture(t,'planning',4),dir=planningArtifacts(f);approvePlanning(f,dir);
+  assert.match(f.call('bash',{command:'python3 mutate.py\nvdgg_state_advance 5 task-selected'}).result.reason,/separate/);
+});
+
+
+function changePhase(f, phase, step) {
+  const file=join(f.root,'.codex/.vdgg-state-test-id');let data=readFileSync(file,'utf8');data=data.replace(/^phase=.*$/m,'phase='+phase).replace(/^step=.*$/m,'step='+step);writeFileSync(file,data);
+}
+test('approval remains content-bound after actual Step5/progress state changes and resume', t => {
+  const f=fixture(t,'planning',4),dir=planningArtifacts(f);approvePlanning(f,dir);
+  f.result(f.call('bash',{command:'vdgg_state_advance 5 task-selected'}).event);changePhase(f,'task-selected',5);
+  const begin=f.call('bash',{command:'vdgg_task_begin "T1: change" source.txt'});assert.equal(begin.result,undefined);f.result(begin.event);
+  f.handlers.session_start(); // Model/session restart must read the saved approval.
+  writeFileSync(join(dir,'todo.md'),readFileSync(join(dir,'todo.md'),'utf8')+'\n');assert.match(f.call('bash',{command:'vdgg_task_begin "T1: change" source.txt'}).result.reason,/snapshot changed/);
+  writeFileSync(join(dir,'todo.md'),readFileSync(join(dir,'todo.md'),'utf8').slice(0,-1));changePhase(f,'progress',8);
+  writeFileSync(join(f.root,'source.txt'),'legitimately changed by the prior task\n');
+  const next=f.call('bash',{command:'vdgg_state_advance 5 task-selected'});assert.equal(next.result,undefined);f.result(next.event);
+  writeFileSync(join(dir,'planning.md'),readFileSync(join(dir,'planning.md'),'utf8')+'\n');assert.match(f.call('bash',{command:'vdgg_state_advance 5 task-selected'}).result.reason,/snapshot changed/);
+});
+test('context diagnostics are focused/bounded and artifact errors remain visible', t => {
+  const f=fixture(t,'planning',4),dir=planningArtifacts(f);approvePlanning(f,dir);
+  const review=JSON.parse(readFileSync(join(dir,'plan-review.md'),'utf8'));review.verdict='split';review.tasks[0].verdict='split';review.tasks[0].reason='長'.repeat(30000);writeFileSync(join(dir,'plan-review.md'),JSON.stringify(review));
+  const text=f.handlers.context({messages:[]},f.ctx).messages.at(-1).content;assert.match(text,/truncated/);assert.ok(Buffer.byteLength(text)<13000);
+  rmSync(join(dir,'planning.md'));symlinkSync(join(f.root,'source.txt'),join(dir,'planning.md'));assert.match(f.handlers.context({messages:[]},f.ctx).messages.at(-1).content,/Unsafe/);
+  rmSync(join(dir,'todo.md'));symlinkSync(join(f.root,'source.txt'),join(dir,'todo.md'));changePhase(f,'testing',7);assert.match(f.handlers.context({messages:[]},f.ctx).messages.at(-1).content,/Intentional Stop/);
+});
+test('verification/reflection retain current contract; dangling write targets stay closed', t => {
+  const f=fixture(t,'planning',4),dir=planningArtifacts(f);
+  for(const [phase,step] of [['testing',7],['reflection',6]]) { changePhase(f,phase,step);assert.match(f.handlers.context({messages:[]},f.ctx).messages.at(-1).content,/Selected task contract:[\s\S]*Failure check/); }
+  changePhase(f,'planning',4);symlinkSync(join(f.root,'missing-outside.md'),join(dir,'dangling.md'));assert.equal(f.call('write',{path:'tasks/vdgg/test-id/dangling.md',content:'bad'}).result.block,true);
+  const note=f.call('write',{path:'tasks/vdgg/test-id/planning-approved.json',content:'note'});assert.equal(note.result,undefined);f.result(note.event);
+  assert.equal(f.call('write',{path:'.codex/.vdgg-planning-approved-test-id',content:'{}'}).result.block,true);
+  assert.match(f.call('bash',{command:'python3 mutate.py .codex/.vdgg-planning-approved-test-id'}).result.reason,/sidecar/);
 });

@@ -175,6 +175,7 @@ tasks/vdgg/{id}/requirements.md   fixed Goal / Constraints / Acceptance criteria
 tasks/vdgg/{id}/investigation.md  Step 3 investigation report
 tasks/vdgg/{id}/todo.md           task list with plan evidence (Step 4)
 tasks/vdgg/{id}/progress.md       progress, retry notes, plan reconciliation
+tasks/vdgg/{id}/status.md         stop note for external watchers (see Stop Note)
 tasks/vdgg/{id}/patch/            Step 6 patches applied with vdgg_patch_apply
 tasks/vdgg/{id}/review/           vdgg_plan_diff reports
 .claude/.vdgg-read-{id}           files read during Step 3 (hook-written)
@@ -186,6 +187,14 @@ Each step accepts only its own phases (the table below), and each phase only aft
 State files are KEY=VALUE text files with these fields: `step`, `phase`, `loop_count`, `current_task`, `vdgg_id`, and `last_updated`.
 
 See `references/state_helpers.md` for helper details.
+
+## Stop Note
+
+Before any stop that hands control back to the user — including every `[Intentional Stop]` — write one line to `tasks/vdgg/{id}/status.md`, overwriting the file so it holds only the latest line:
+
+`stopped | <code> | <one-line reason> | <ISO-8601 time>`
+
+`<code>` is exactly one of: `ask-continue` (routine confirmation or ready for the next task), `needs-decision` (a judgment only the user can make), `safety` (a constraint, dependency, or destructive-op gate fired), `done` (all acceptance criteria met). When work resumes, replace the line with `running | resumed | | <ISO-8601 time>`. This file is the handoff channel for external watchers; a stop without a stop note counts as unfinished work.
 
 ## Phases
 
