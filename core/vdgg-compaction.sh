@@ -4,7 +4,7 @@
 # Inspired by arXiv:2611.05306 ("You Don't Need Long Context"). Instead of
 # re-injecting a 3KB recap on every turn while keeping dirty history, this
 # helper triggers a clean context refresh once loop_count reaches the threshold
-# (default 3, override via VDGG_COMPACTION_MIN_LOOP env or .vdgg-target):
+# (default 3, override via VDGG_COMPACTION_MIN_LOOP env, vdgg.conf, or default.conf):
 #   1. Instructs the agent to write tasks/vdgg/{id}/compaction.md (5 headings)
 #      from state files (requirements / investigation / progress / dead-ends).
 #   2. Instructs the agent to pause with [Intentional Stop] and ask the user to
@@ -46,9 +46,11 @@ done
 STATE="$SIDE/.vdgg-state-$ID"
 LOOP=$(sed -n 's/^loop_count=//p' "$STATE" 2>/dev/null | head -n1)
 MIN="${VDGG_COMPACTION_MIN_LOOP:-}"
-if [ -z "$MIN" ] && [ -f "$ROOT/.vdgg-target" ]; then
-    MIN=$(grep -m1 '^VDGG_COMPACTION_MIN_LOOP=' "$ROOT/.vdgg-target" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' || true)
-fi
+_CFG_DIR="${VDGG_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/vdgg}"
+for _cf in "$ROOT/vdgg.conf" "$_CFG_DIR/default.conf"; do
+    [ -z "$MIN" ] && [ -f "$_cf" ] || continue
+    MIN=$(grep -m1 '^VDGG_COMPACTION_MIN_LOOP=' "$_cf" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/; s/^'\''(.*)'\''$/\1/' || true)
+done
 MIN="${MIN:-3}"
 
 case "$LOOP" in ''|*[!0-9]*) exit 0 ;; esac

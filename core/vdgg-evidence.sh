@@ -825,9 +825,11 @@ _vdgg_ev_check_reconciliation() {
 
 _vdgg_ev_confession_enabled() {
     local cwd="${1:-${VDGG_CWD:-$PWD}}" v="${VDGG_CONFESSION:-}"
-    if [ -z "$v" ] && [ -f "$cwd/.vdgg-target" ]; then
-        v=$(grep -m1 '^VDGG_CONFESSION=' "$cwd/.vdgg-target" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' || true)
-    fi
+    local cfg_dir="${VDGG_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/vdgg}" f
+    for f in "$cwd/vdgg.conf" "$cfg_dir/default.conf"; do
+        [ -z "$v" ] && [ -f "$f" ] || continue
+        v=$(grep -m1 '^VDGG_CONFESSION=' "$f" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/; s/^'\''(.*)'\''$/\1/' || true)
+    done
     case "$v" in
         off|0|false|no) return 1 ;;
         *) return 0 ;;
@@ -1168,7 +1170,7 @@ _vdgg_ev_protected_path() {
     # Folded to lower case: on a case-insensitive filesystem (macOS default)
     # `.CLAUDE/.vdgg-state-x` is the sidecar.
     case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
-        .claude/.vdgg-*|.codex/.vdgg-*|.vdgg-target|*/.vdgg-target|.git|.git/*|*/.git|*/.git/*) return 0 ;;
+        .claude/.vdgg-*|.codex/.vdgg-*|vdgg.conf|*/vdgg.conf|.git|.git/*|*/.git|*/.git/*) return 0 ;;
     esac
     return 1
 }
@@ -1176,15 +1178,17 @@ _vdgg_ev_protected_path() {
 # --- Guard (content scanner) --------------------------------------------------
 # Canonical scanner lives next to this file in core/vdgg-guard.sh.
 # Default mode warns on vdgg_patch_apply without blocking; VDGG_GUARD=block
-# (env or .vdgg-target) blocks on high/medium findings (low-only findings still
+# (env, vdgg.conf, or default.conf) blocks on high/medium findings (low-only findings still
 # warn without halting routine work).
 _VDGG_EV_CORE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 
 _vdgg_ev_guard_mode() {
     local cwd="${1:-${VDGG_CWD:-$PWD}}" v="${VDGG_GUARD:-}"
-    if [ -z "$v" ] && [ -f "$cwd/.vdgg-target" ]; then
-        v=$(grep -m1 '^VDGG_GUARD=' "$cwd/.vdgg-target" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' || true)
-    fi
+    local cfg_dir="${VDGG_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/vdgg}" f
+    for f in "$cwd/vdgg.conf" "$cfg_dir/default.conf"; do
+        [ -z "$v" ] && [ -f "$f" ] || continue
+        v=$(grep -m1 '^VDGG_GUARD=' "$f" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/; s/^'\''(.*)'\''$/\1/' || true)
+    done
     printf '%s\n' "$v"
 }
 

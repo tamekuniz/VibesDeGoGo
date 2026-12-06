@@ -19,7 +19,7 @@ LM Studio プラグイン（`lmstudio/plugin/`）が各 user メッセージ先�
 既定の参考 formation は `qwenclaude-local`（Step 7 レビューのみ `gemma-review` へ委譲、他はすべて `primary` = LM Studio ローカルモデル）:
 `0, 0G, 1–6, 6R, 8, 9, 10: primary` / `7: gemma-review`
 
-- 軽量化は `[qwen-lite]` 等の swap-in を使用。Formation 未指定なら全席 primary（Step 7 は `.vdgg-target` の `REVIEW_COMMAND`）。
+- 軽量化は `[qwen-lite]` 等の swap-in を使用。Formation 未指定なら全席 primary（Step 7 は `vdgg.conf` の `REVIEW_COMMAND`）。
 
 ## MAGI
 
@@ -36,12 +36,12 @@ VDGG 内の審議は **MAGI**（`zmagi` / 旧 `magi`）を明示選択し、Step
 - `freeze-check` / `freeze-restore` / `freeze-refreeze` — `advance 3 investigating` で `requirements.md` を初回凍結。以後の変更は restore か合意済み refreeze（`[Intentional Stop]`＋`progress.md` 記録）まで全遷移ブロック。
 - `interventions` — `interventions.md` の `## I-<id>` 未消化一覧。`progress.md` に `### Intervention: <id>` で対応方針を書くまで遷移不可。
 - `acceptance` — `requirements.md` の `## Acceptance criteria` 各項目（`- ` / `* ` / `1. ` / `1) ` / `### ` 見出し）に付いた ```bash（または ```sh）コマンドを実行し、`review/acceptance-<loop>.md` と判定 sidecar を出力。初回凍結時に抽出件数 >= 1 とフェンス有無を事前検証。`advance 7 verified` は現 loop のクリーン判定＋requirements の sha256 一致を要求（実装者とは別文脈・サブエージェントでの実行推奨）。
-- `loop 6 implementing` スタック検出 — 連続 `STUCK_AFTER`（既定2、`.vdgg-target`）回ファイル無変更なら拒否。`dead-ends.md` に「症状→誤前提→次方針」を追記して解除。
-- `TASK_SIZE=<n>`（`.vdgg-target`、未指定=無制限、formation 別上書き `TASK_SIZE_<name>=<n>`） — `todo.md` 1タスク（`## T<n>`）あたりの `### Location` 上限。超過で `advance 5 task-selected` を拒否（目安: 小型モデル 2〜3、強モデル 5〜6）。
+- `loop 6 implementing` スタック検出 — 連続 `STUCK_AFTER`（既定2、`vdgg.conf`）回ファイル無変更なら拒否。`dead-ends.md` に「症状→誤前提→次方針」を追記して解除。
+- `TASK_SIZE=<n>`（`vdgg.conf`、未指定=無制限、formation 別上書き `TASK_SIZE_<name>=<n>`） — `todo.md` 1タスク（`## T<n>`）あたりの `### Location` 上限。超過で `advance 5 task-selected` を拒否（目安: 小型モデル 2〜3、強モデル 5〜6）。
 
 ## メトロノーム（監視・自動再開・採掘）
 
-- `watch-status` / `watch-tick` — 外部監視役が叩く。判定は決定論的（bash）: `ALIVE` / `IDLE`（`status.md` が `stopped | ` 始まり＝意図的停止、触らない）/ `SUSPECT` / `DEAD`。`SUSPECT`/`DEAD` 時のみ Formation の `watch:` 席（`WATCH_AI`、未指定なら `.vdgg-target` の `WATCH_LLM_CMD` または `WATCH_API_BASE`+`WATCH_MODEL`）で顧問 AI に相談し `watchlog.md` へ記録。
+- `watch-status` / `watch-tick` — 外部監視役が叩く。判定は決定論的（bash）: `ALIVE` / `IDLE`（`status.md` が `stopped | ` 始まり＝意図的停止、触らない）/ `SUSPECT` / `DEAD`。`SUSPECT`/`DEAD` 時のみ Formation の `watch:` 席（`WATCH_AI`、未指定なら `vdgg.conf` の `WATCH_LLM_CMD` または `WATCH_API_BASE`+`WATCH_MODEL`）で顧問 AI に相談し `watchlog.md` へ記録。
 - `WATCH_RESUME=on` — 顧問が `VERDICT: INTERVENE` を返すと `interventions.md` へ `## I-watch-<ts>` を追記し `WATCH_RESUME_CMD` を1回実行（重複抑制あり）。ALIVE 中の Step 3/4 では `gate-ahead` 助言のみ記録。
 - `mine` — dead-ends・watchlog・acceptance 失敗を `tasks/vdgg/improvements/lesson-candidates.md` へ集約（SKILL 昇格は人間判断）。
 

@@ -1,7 +1,7 @@
 ---
 name: "VibesDeGoGo!"
 description: "A state-and-hook workflow for Claude Code that keeps coding agents moving until done while stopping only before constraint violations. VDGG Legacy — the hook-enforced original; triggered by \"VDGG Legacy\" or `/vibesdegogo`. Plain \"VDGG\" launches the `vdgg` wrapper skill instead."
-version: 1.0.0
+version: 1.0.1
 ---
 
 # VibesDeGoGo!
@@ -158,7 +158,7 @@ Minimum flow:
 2. Use `rg` and targeted reads to inspect the change site and direct references.
 3. Make the smallest change that follows existing patterns.
 4. Run the declared verification. Do not skip verification.
-5. If the change will be built, deployed, or committed and `.vdgg-target` configures version files (`VERSION_FILE_*_PATH` / `_KEY`), bump each configured key to a value newer than `HEAD` before building/deploying. This is the only Step 8 obligation lightweight mode keeps; do not skip it just because the rest of Step 8 is omitted.
+5. If the change will be built, deployed, or committed and `vdgg.conf` configures version files (`VERSION_FILE_*_PATH` / `_KEY`), bump each configured key to a value newer than `HEAD` before building/deploying. This is the only Step 8 obligation lightweight mode keeps; do not skip it just because the rest of Step 8 is omitted.
 6. Report only changes, verification result, and residual risk.
 
 Escalate to full flow if tests fail twice, scope expands, specification or compatibility judgment is needed, custom implementation looks necessary, verification is unclear, or the agent is about to proceed on a guess.
@@ -273,13 +273,13 @@ Then drafting `requirements.md` proceeds as usual.
 
 Grill Me is a pre-filter, not a replacement for MAGI. Skipping Grill Me is safe because MAGI remains the deeper-deliberation backstop for high-stakes forks.
 
-Control via `.vdgg-target` (`references/target_schema.md`):
+Control via `vdgg.conf` (`references/target_schema.md`):
 
-- `GRILLME=off` (default): do not run Grill Me. Behavior is unchanged from the Consultation loop and MAGI escalation alone.
-- `GRILLME=on`: always run Grill Me at Step 0 before drafting, even for clear-shape tasks.
-- `GRILLME=auto`: run Grill Me when any of the Consultation entry conditions hold — the goal is ambiguous; the work is subjective or creative; the change is high-stakes; or more than one defensible direction exists. Same trigger list as Consultation itself, so they fire together.
+- `GRILLME=on` (default): run Grill Me at Step 0 before drafting.
+- `GRILLME=auto`: run Grill Me only when any of the Consultation entry conditions hold — the goal is ambiguous; the work is subjective or creative; the change is high-stakes; or more than one defensible direction exists. Same trigger list as Consultation itself, so they fire together.
+- `GRILLME=off`: do not run Grill Me. Behavior falls back to the Consultation loop and MAGI escalation alone.
 
-If the Grill Me skill is not installed, the setting is treated as `off` and Step 0 continues with Consultation. The orchestrating agent invokes the installed Grill Me skill directly; there is no shell helper for this (the same convention as MAGI escalation).
+Recognize either `grill-me` or `grilling` as the installed Grill Me skill. If `GRILLME` is `on` or `auto` and neither skill is installed, do **not** skip silently: emit a visible one-line warning (`[VDGG Warning] Grill Me skill (grill-me / grilling) is not installed; skipping Grill Me and continuing with Consultation.`) before continuing with Consultation. The orchestrating agent invokes the installed skill directly; there is no shell helper for this (the same convention as MAGI escalation).
 
 If a selected Formation assigns `STEP_0_GRILL_AI` to an external AI, that executor owns the complete Grill Me conversation. Its command must keep the transcript out of stdout/stderr and write only the final handoff file. `vdgg_executor_run STEP_0_GRILL_AI <input> <output>` accepts that handoff only when its level-2 headings are exactly, in order: `Goal`, `Constraints`, `Acceptance criteria`, `Decisions`, and `Unresolved questions` (`vdgg_grill_validate_output` enforces this). The HQ consumes that file, not the conversation transcript. If the executor cannot own the interaction on the current surface, stop and report the limitation; do not relay every turn through HQ and call it equivalent.
 
@@ -310,12 +310,12 @@ Branch name is derived from the Step 0 Goal, not from the VibesDeGoGo! id. Pick 
 
 ```bash
 WORKFLOW=branch-pr; BASE_BRANCH=""
-# Never `source` .vdgg-target: it is a repository-controlled file, and sourcing
+# Never `source` vdgg.conf: it is a repository-controlled file, and sourcing
 # it would execute any code an untrusted repo places there (e.g. WORKFLOW=x with
 # a trailing `$(...)`). Read only the needed keys and validate them.
-if [ -f "$(pwd)/.vdgg-target" ]; then
-    WORKFLOW=$(grep -m1 '^WORKFLOW=' "$(pwd)/.vdgg-target" | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/')
-    BASE_BRANCH=$(grep -m1 '^BASE_BRANCH=' "$(pwd)/.vdgg-target" | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/')
+if [ -f "$(pwd)/vdgg.conf" ]; then
+    WORKFLOW=$(grep -m1 '^WORKFLOW=' "$(pwd)/vdgg.conf" | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/')
+    BASE_BRANCH=$(grep -m1 '^BASE_BRANCH=' "$(pwd)/vdgg.conf" | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/')
     case "$WORKFLOW" in trunk|branch-pr) ;; *) WORKFLOW=branch-pr ;; esac
     # Reject anything that is not a plausible branch name.
     case "$BASE_BRANCH" in ''|*[!A-Za-z0-9._/-]*) BASE_BRANCH="" ;; esac
@@ -520,10 +520,10 @@ Outcomes:
 
 `vdgg_state_advance 7 verified` is also blocked until `vdgg_task_gate` has passed for the current loop (every task has an allowlist: `vdgg_task_begin` is required at Step 5, including for `TF` followups, because the Step 6 -> 7 patch gate needs it). If verification fails and the work must be redone from the baseline, `vdgg_task_rollback` reverts the allowlisted changes.
 
-For environments that cannot use the `simplify` skill, or when `.vdgg-target` configures an external reviewer, run the review through `vdgg_review_run`:
+For environments that cannot use the `simplify` skill, or when `vdgg.conf` configures an external reviewer, run the review through `vdgg_review_run`:
 
 ```bash
-vdgg_review_run                      # runs REVIEW_COMMAND from .vdgg-target
+vdgg_review_run                      # runs REVIEW_COMMAND from vdgg.conf
 vdgg_review_run <command> [args...]  # runs an explicit review command
 ```
 
@@ -696,7 +696,7 @@ Advance:
 vdgg_state_advance 8 progress
 ```
 
-Read `.vdgg-target` if it exists. If version files are configured, update their configured keys and make the new value newer than `HEAD`.
+Read `vdgg.conf` if it exists. If version files are configured, update their configured keys and make the new value newer than `HEAD`.
 
 Ask the user for validation according to `DEPLOY_COMMAND`, `DEPLOY_TARGET`, and `VERIFY_TYPE`. If no target is configured, ask how they want to validate.
 
@@ -765,7 +765,7 @@ fi
 
 ### trunk workflow
 
-Only when `.vdgg-target` explicitly sets `WORKFLOW=trunk`, commit directly on the current branch. Push only when `AUTO_PUSH=true`.
+Only when `vdgg.conf` explicitly sets `WORKFLOW=trunk`, commit directly on the current branch. Push only when `AUTO_PUSH=true`.
 
 ## Clear State And Finish
 

@@ -22,6 +22,24 @@ VDGG_CONFIG_DIR="${VDGG_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/vdgg}"
 # Directory of this core script; the bundled executor wrappers and vdgg-evidence.sh sit beside it.
 _VDGG_SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 
+# Read a key from project-root `vdgg.conf`, falling back to global
+# `${VDGG_CONFIG_DIR}/default.conf`. Strips matching single or double quotes.
+_vdgg_conf_get() {
+    local key="$1"
+    local root="${2:-${VDGG_CWD:-$PWD}}"
+    local cfg_dir="${VDGG_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/vdgg}"
+    local f v=""
+    for f in "${root}/vdgg.conf" "${cfg_dir}/default.conf"; do
+        [ -f "$f" ] || continue
+        v=$(grep -m1 "^${key}=" "$f" 2>/dev/null | sed -E "s/^[^=]*=//; s/^\"(.*)\"\$/\\1/; s/^'(.*)'\$/\\1/" || true)
+        if [ -n "$v" ]; then
+            printf '%s\n' "$v"
+            return 0
+        fi
+    done
+    return 0
+}
+
 # --- Internal helpers ---
 
 _vdgg_generate_id() {
@@ -130,7 +148,7 @@ _vdgg_path_is_safe_relative() {
     [ -n "$entry" ] || return 1
     case "$entry" in
         # A leading - would reach find/cp/git as an option; the workflow's
-        # own sidecars, the trusted .vdgg-target and git internals are never
+        # own sidecars, the trusted vdgg.conf and git internals are never
         # task files (the hooks refuse to edit them anyway).
         /*|../*|*/../*|*/..|..|.|-*) return 1 ;;
         # Only canonical spellings, so the protected-path match below sees
@@ -139,7 +157,7 @@ _vdgg_path_is_safe_relative() {
     esac
     # Case-folded: on a case-insensitive filesystem .CLAUDE/ is .claude/.
     case "$(printf '%s' "$entry" | tr '[:upper:]' '[:lower:]')" in
-        .claude|.codex|.claude/.vdgg-*|.codex/.vdgg-*|.vdgg-target|*/.vdgg-target|.git|.git/*|*/.git|*/.git/*) return 1 ;;
+        .claude|.codex|.claude/.vdgg-*|.codex/.vdgg-*|vdgg.conf|*/vdgg.conf|.git|.git/*|*/.git|*/.git/*) return 1 ;;
     esac
     return 0
 }
@@ -1001,6 +1019,7 @@ vdgg_id=${id}
 last_updated=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF
     echo "vdgg-state: initialized id=${id}, state=${state_file}, tasks=${tasks_dir}" >&2
+    _vdgg_guide_show "declare" 0
 }
 
 vdgg_state_read() {
@@ -1064,14 +1083,20 @@ vdgg_state_write() {
         local current_step
         current_step=$(_vdgg_state_field step "$state_file")
         current_step="${current_step:-0}"
-        if ! _vdgg_check_step_transition "$current_step" "$new_step"; then
-            return 1
-        fi
-        # Each step has its own phases, and verified is entered from testing:
-        # otherwise a same-step phase jump walks past the phase-keyed gates.
-        if ! _vdgg_ev_step_phase_ok "$new_step" "$new_phase" "$(_vdgg_state_field phase "$state_file")"; then
-            echo "vdgg-state: invalid or blocked state transition (${new_phase} at step ${new_step} does not follow the current phase)" >&2
-            return 1
+        local current_allowlist_w
+        current_allowlist_w=$(_vdgg_state_field task_allowlist_file "$state_file")
+        if [ "$current_step" -eq 6 ] && [ "$new_step" -eq 5 ] && [ "$new_phase" = "task-selected" ] && [ -z "$current_allowlist_w" ]; then
+            : # Allow recovery 6 -> 5 task-selected when allowlist was never declared.
+        else
+            if ! _vdgg_check_step_transition "$current_step" "$new_step"; then
+                return 1
+            fi
+            # Each step has its own phases, and verified is entered from testing:
+            # otherwise a same-step phase jump walks past the phase-keyed gates.
+            if ! _vdgg_ev_step_phase_ok "$new_step" "$new_phase" "$(_vdgg_state_field phase "$state_file")"; then
+                echo "vdgg-state: invalid or blocked state transition (${new_phase} at step ${new_step} does not follow the current phase)" >&2
+                return 1
+            fi
         fi
     fi
 
@@ -1161,13 +1186,24 @@ vdgg_state_advance() {
     current_step=$(_vdgg_state_field step "$state_file")
     current_step="${current_step:-0}"
 
+    local current_task
+    current_task=$(_vdgg_state_field current_task "$state_file")
+    local current_allowlist
+    current_allowlist=$(_vdgg_state_field task_allowlist_file "$state_file")
+
+    # Recovery path: if Step 6 was entered without running vdgg_task_begin
+    # (empty allowlist), allow stepping back 6 -> 5 task-selected to declare it
+    # instead of deadlocking the session.
+    if [ "$current_step" -eq 6 ] && [ "$next_step" -eq 5 ] && [ "$next_phase" = "task-selected" ] && [ -z "$current_allowlist" ]; then
+        vdgg_state_write 5 task-selected 0 "$current_task" - - || return
+        _vdgg_guide_show "$next_phase" 0
+        return
+    fi
+
     # Guard 1: every state transition must obey the allowed step graph.
     if ! _vdgg_check_step_transition "$current_step" "$next_step"; then
         return 1
     fi
-
-    local current_task
-    current_task=$(_vdgg_state_field current_task "$state_file")
 
     # When Step 8 continues to Step 5, start the next task with a fresh loop
     # and clear the previous task's allowlist/baseline so vdgg_task_begin is
@@ -1183,6 +1219,9 @@ vdgg_state_advance() {
     current_loop="${current_loop:-0}"
 
     vdgg_state_write "$next_step" "$next_phase" "$current_loop" "$current_task" || return
+    if [ "$next_step" -eq 6 ] && [ "$next_phase" = "implementing" ] && [ -z "$current_allowlist" ]; then
+        echo "vdgg-state: WARNING — entered Step 6 without vdgg_task_begin (no allowlist declared). To recover: run 'vdgg_state_advance 5 task-selected' then 'vdgg_task_begin \"<T#>: <title>\" <files...>'." >&2
+    fi
     if [ "$next_phase" = "reflection" ] && [ "${VDGG_EDITION:-claude}" = "claude" ]; then
         _vdgg_friction_show_current_task
     fi

@@ -14,7 +14,7 @@ Antigravity ネイティブプラグイン（`hooks.json`）で Codex 版の状�
 - **リテラル遷移**: `vdgg_state_advance` / `vdgg_state_loop` / `vdgg_state_write` の Step 番号と phase 名はリテラル指定（変数展開不可）。
 - **エラー確認と停止**: 失敗した `run_command` の次には `[Error Acknowledged]` と原因・修正方針を含める。制約違反・破壊的操作・確認待ちは `[Intentional Stop]` と理由を明記して止まる。
 - **テスト実行の使い分け**: 数秒（1〜5秒）の単発テストはメインで直接実行し、重い全体テストや Step 7 acceptance はサブエージェントへ委譲して簡潔な結果サマリーだけ受け取る。
-- **編集禁止**: サイドカー（`.codex/.vdgg-*`）や `.vdgg-target` を直接編集しない。
+- **編集禁止**: サイドカー（`.codex/.vdgg-*`）や `vdgg.conf` を直接編集しない。
 
 ## フロー（Step 0–10）
 

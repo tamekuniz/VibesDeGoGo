@@ -11,7 +11,11 @@ cd "$TMPDIR_VDGG" || exit 1
 VDGG_CWD="$TMPDIR_VDGG"
 source "$ROOT/skills/vibesdegogo/scripts/vdgg-state.sh"
 
-vdgg_state_init >/dev/null 2>&1
+# 0. vdgg_state_init emits Step 0-2 (declare) guide to stderr.
+INIT_OUT="$TMPDIR_VDGG/init.out"
+INIT_ERR="$TMPDIR_VDGG/init.err"
+vdgg_state_init >"$INIT_OUT" 2>"$INIT_ERR"
+assert_contains "$(cat "$INIT_ERR")" "[VDGG Step Guide: declare]" "init emits declare guide"
 
 # 1. advance emits the matching step guide to stderr and keeps stdout empty.
 OUT_FILE="$TMPDIR_VDGG/out"
@@ -32,6 +36,13 @@ assert_contains "$(cat "$ERR_FILE")" "[VDGG Step Guide: task-selected]" "task-se
 
 vdgg_state_advance 6 implementing >"$OUT_FILE" 2>"$ERR_FILE"
 assert_contains "$(cat "$ERR_FILE")" "[VDGG Step Guide: implementing]" "implementing guide emitted"
+assert_contains "$(cat "$ERR_FILE")" "entered Step 6 without vdgg_task_begin" "warns when entering Step 6 without allowlist"
+
+# 1b. Recovery 6 -> 5 task-selected is allowed when allowlist is empty.
+vdgg_state_advance 5 task-selected >"$OUT_FILE" 2>"$ERR_FILE"
+assert_eq "0" "$?" "6->5 recovery succeeds when allowlist is empty"
+assert_contains "$(cat "$ERR_FILE")" "[VDGG Step Guide: task-selected]" "6->5 recovery emits task-selected guide"
+vdgg_state_advance 6 implementing >/dev/null 2>&1
 
 # 2. loop=1 emits guide without Attack-the-Premise warning; loop=2 emits warning.
 vdgg_state_loop 6 implementing >"$OUT_FILE" 2>"$ERR_FILE"

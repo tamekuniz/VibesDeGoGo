@@ -75,10 +75,10 @@ assert_exit_code 2 "$?" "default mode blocks when confession.md is missing"
 assert_contains "$(cat /tmp/vdgg-conf-pre.err)" "confession.md is missing" "reports missing confession.md"
 
 # 2. Explicit opt-out (VDGG_CONFESSION=off) allows bypass
-printf 'VDGG_CONFESSION=off\n' > "$TMP_REPO/.vdgg-target"
+printf 'VDGG_CONFESSION=off\n' > "$TMP_REPO/vdgg.conf"
 run_pre_commit
 assert_exit_code 0 "$?" "VDGG_CONFESSION=off disables the confession gate"
-rm -f "$TMP_REPO/.vdgg-target"
+rm -f "$TMP_REPO/vdgg.conf"
 
 # 3. Unverified row & missing evidence file & missing findings.md block
 cat > "$TDIR/confession.md" <<'EOF'

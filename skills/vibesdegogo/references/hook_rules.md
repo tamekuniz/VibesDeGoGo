@@ -30,7 +30,7 @@ the same command line.
 
 This covers state files, the active marker, and the simplify/review sentinels —
 so the review gate cannot be satisfied by forging a sentinel. Use `vdgg_state_*`
-helpers instead. The same write protection also applies to `.vdgg-target`
+helpers instead. The same write protection also applies to `vdgg.conf`
 (reads stay allowed), so the agent cannot self-author `REVIEW_COMMAND` to forge
 a passing review.
 
@@ -57,7 +57,7 @@ The shared library `scripts/vdgg-evidence.sh` (byte-identical in both editions) 
 
 - **Step 3 -> 4, read evidence.** While `investigating`, the hook appends the files the agent reads to `.claude/.vdgg-read-{id}`: Read/Grep/Glob/LS/NotebookRead targets, and the files a Bash reader names (`cat`, `less`, `head`, `tail`, `nl`, `diff`, `grep`, `rg`, `sed`, `awk`, `git show|diff|log|blame`, `< file`). The command is tokenized with shell quoting, `#` comments and here-documents in mind; the first positional argument of a pattern-first reader (grep, rg, sed, awk) is its pattern, not a file. At `vdgg_state_advance 4 planning` every path listed under `## 1. Related files` must exist and appear in the log; a directory counts when anything under it was read.
 - **Step 4 -> 5, plan evidence.** At `vdgg_state_advance 5 task-selected`, or `vdgg_task_begin` from `planning`, every `## T<n>` task in `todo.md` needs `### Location`, `### Excerpt` and `### Intent`. Each excerpt must appear verbatim, as consecutive lines, in the named file (`新規`/`new` only for a file that does not exist), and a code block outside an Excerpt is refused. `progress.md` must exist.
-- **Step 6, patch first.** In `implementing`, Edit/Write on implementation files is refused. `vdgg_patch_apply` and `vdgg_codemod_apply` are the only helpers that advance the patch chain `.claude/.vdgg-task-patchchain-{id}`, a content snapshot of the allowlisted files. At `vdgg_state_advance 7 testing` the chain must hold at least one apply, and the files must still match its last snapshot. `vdgg_task_begin` and `vdgg_task_rollback` restart the chain; a new loop keeps it, so a change made outside a patch in `testing` or `reflection` still blocks the next 6 -> 7 until it is rolled back. Edit/Write on implementation files is refused in `testing` too. Patches may not touch protected paths (`.claude/.vdgg-*`, `.codex/.vdgg-*`, `.vdgg-target`, `.git/`) or symlinks.
+- **Step 6, patch first.** In `implementing`, Edit/Write on implementation files is refused. `vdgg_patch_apply` and `vdgg_codemod_apply` are the only helpers that advance the patch chain `.claude/.vdgg-task-patchchain-{id}`, a content snapshot of the allowlisted files. At `vdgg_state_advance 7 testing` the chain must hold at least one apply, and the files must still match its last snapshot. `vdgg_task_begin` and `vdgg_task_rollback` restart the chain; a new loop keeps it, so a change made outside a patch in `testing` or `reflection` still blocks the next 6 -> 7 until it is rolled back. Edit/Write on implementation files is refused in `testing` too. Patches may not touch protected paths (`.claude/.vdgg-*`, `.codex/.vdgg-*`, `vdgg.conf`, `.git/`) or symlinks.
 - **Step/phase pairing.** `vdgg_state_write` accepts each step only with its own phases (3 investigating, 4 planning, 5 task-selected, 6 implementing|reflection, 7 testing|verified, ...) and each phase only after its predecessor in the workflow (`testing` from `implementing`, `reflection` from `testing`, `verified` from `testing`, `progress` from `verified`, `task-selected` from `planning` or `progress`). The hooks refuse a transition whose step and phase are not literal words (a variable, an escape, a quote), and match the rest on word boundaries. Together these leave the gated transitions as the only way out of each phase.
 - **Step 7, plan reconciliation.** At `vdgg_state_advance 7 verified`, a task that is in `todo.md` needs a non-empty `Plan reconciliation: <task>` section in `progress.md`. A task id that is neither in `todo.md` nor a `TF` followup is refused.
 
@@ -65,10 +65,10 @@ The shared library `scripts/vdgg-evidence.sh` (byte-identical in both editions) 
 
 While no session is armed (no `.claude/.vdgg-active`, empty id, or missing
 state file), the hooks are normally fail-open. When the repository's
-`.vdgg-target` sets `VDGG_REQUIRED=on` (the literal value `on` only), the
+`vdgg.conf` sets `VDGG_REQUIRED=on` (the literal value `on` only), the
 PreToolUse hook instead denies, until `vdgg_state_init` arms a session:
 
-- `Edit` / `Write` / `NotebookEdit` on any path (including `.vdgg-target`
+- `Edit` / `Write` / `NotebookEdit` on any path (including `vdgg.conf`
   itself, so the gate cannot be self-disabled),
 - unknown tools that expose a `file_path` / `notebook_path` (fail-closed),
 - Bash segments that write files: redirects to real paths (`>` / `>>`;

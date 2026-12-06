@@ -574,14 +574,14 @@ REVIEW_PASS_RC=$?
 assert_exit_code 0 "$REVIEW_PASS_RC" "Codex review_run succeeds with passing review"
 assert_file_exists ".codex/.vdgg-review-sentinel-${IDR}-0" "Codex passing review writes sentinel"
 
-# vdgg_review_run with REVIEW_COMMAND from .vdgg-target.
+# vdgg_review_run with REVIEW_COMMAND from vdgg.conf.
 rm -f ".codex/.vdgg-review-sentinel-${IDR}-0"
-printf 'REVIEW_COMMAND="true"\n' > .vdgg-target
+printf 'REVIEW_COMMAND="true"\n' > vdgg.conf
 vdgg_review_run >/tmp/vdgg-test-codex-review-target.out 2>/tmp/vdgg-test-codex-review-target.err
 REVIEW_TARGET_RC=$?
-assert_exit_code 0 "$REVIEW_TARGET_RC" "Codex review_run uses REVIEW_COMMAND from .vdgg-target"
+assert_exit_code 0 "$REVIEW_TARGET_RC" "Codex review_run uses REVIEW_COMMAND from vdgg.conf"
 assert_file_exists ".codex/.vdgg-review-sentinel-${IDR}-0" "Codex target-config review writes sentinel"
-rm -f .vdgg-target
+rm -f vdgg.conf
 
 vdgg_state_clear >/dev/null 2>&1
 
@@ -664,8 +664,8 @@ assert_eq "1" "$OTHER_HIT" "Codex changed-files DOES list OTHER session task dir
 rm -rf tasks
 vdgg_state_clear >/dev/null 2>&1
 
-# review_run guard: missing REVIEW_COMMAND in .vdgg-target must not kill a strict shell.
-printf 'WORKFLOW=branch-pr\n' > .vdgg-target
+# review_run guard: missing REVIEW_COMMAND in vdgg.conf must not kill a strict shell.
+printf 'WORKFLOW=branch-pr\n' > vdgg.conf
 REVIEW_ERR_FILE=$(mktemp)
 bash -c "set -euo pipefail; export VDGG_CWD='${TMPDIR_VDGG}'; source '${ROOT}/.agents/skills/vibesdegogo/scripts/vdgg-state.sh'; vdgg_review_run" \
   >/dev/null 2>"$REVIEW_ERR_FILE"
@@ -673,7 +673,7 @@ REVIEW_GUARD_RC=$?
 assert_exit_code 1 "$REVIEW_GUARD_RC" "Codex review_run absent REVIEW_COMMAND exits 1 under set -euo pipefail"
 REVIEW_GUARD_ERR=$(cat "$REVIEW_ERR_FILE")
 assert_contains "$REVIEW_GUARD_ERR" "no command given" "Codex review_run absent REVIEW_COMMAND prints no-command message"
-rm -f "$REVIEW_ERR_FILE" .vdgg-target
+rm -f "$REVIEW_ERR_FILE" vdgg.conf
 
 # allowlist survives vdgg_state_loop increment (loop counter advances but path stays valid).
 vdgg_state_init >/tmp/vdgg-test-codex-loop-survival-init.out 2>/tmp/vdgg-test-codex-loop-survival-init.err

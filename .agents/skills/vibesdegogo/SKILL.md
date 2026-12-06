@@ -85,7 +85,7 @@ When a Formation is selected, resolve the assigned AI before acting in every Ste
 
 The executor receives `VDGG_EXECUTOR_FORMATION`, `VDGG_EXECUTOR_AI`, `VDGG_EXECUTOR_MODEL`, `VDGG_EXECUTOR_EFFORT`, `VDGG_EXECUTOR_STEP`, `VDGG_EXECUTOR_INPUT`, and `VDGG_EXECUTOR_OUTPUT`. State transitions, task allowlists, review gates, and commit permissions remain owned by the controlling VDGG session.
 
-With no Formation selected, every step runs inline; `.vdgg-target` `REVIEW_COMMAND` still configures the Step 7 review.
+With no Formation selected, every step runs inline; `vdgg.conf` `REVIEW_COMMAND` still configures the Step 7 review.
 
 ### ChatGPT Chat + local Qwen Formation
 
@@ -178,7 +178,7 @@ If a selected Formation assigns `STEP_0_GRILL_AI` to an external AI, that execut
 
 Grill Me is a pre-filter, not a replacement for MAGI. Skipping Grill Me is safe because MAGI remains the deeper-deliberation backstop for high-stakes forks.
 
-Control via `.vdgg-target`:
+Control via `vdgg.conf`:
 
 ```bash
 # Step 0 Grill Me toggle. Grill Me is an optional question-driven
@@ -197,13 +197,13 @@ When no Formation assigns an external Grill Me executor, a missing Grill Me skil
 
 ## Entry Gate: VDGG_REQUIRED
 
-Normally the hooks are fail-open while no VibesDeGoGo! session is armed (no `.codex/.vdgg-active`), so unrelated repositories are never blocked. A repository can opt out of that leniency in `.vdgg-target`:
+Normally the hooks are fail-open while no VibesDeGoGo! session is armed (no `.codex/.vdgg-active`), so unrelated repositories are never blocked. A repository can opt out of that leniency in `vdgg.conf`:
 
 ```bash
 # Entry gate. While no session is armed, the pretool hook denies
 # apply_patch/Edit/Write, Bash segments that write files (redirects to real
 # paths, tee, rm/mv/cp/dd/install/truncate/touch/ln/patch/mkfifo/apply_patch,
-# sed/perl -i) and `git commit` — including writes to .vdgg-target itself, so
+# sed/perl -i) and `git commit` — including writes to vdgg.conf itself, so
 # the gate cannot be self-disabled. Read-only commands, builds, and the
 # arming command (vdgg_state_init) stay allowed. Without jq the hook fails
 # closed while this key is on. Only the literal value `on` activates the
@@ -240,12 +240,12 @@ Branch name is derived from the Step 0 Goal, not from the VibesDeGoGo! id. Pick 
 ```bash
 WORKFLOW=branch-pr
 BASE_BRANCH=""
-# Never `source` .vdgg-target: it is a repository-controlled file, and sourcing
+# Never `source` vdgg.conf: it is a repository-controlled file, and sourcing
 # it would execute any code an untrusted repo places there. Read only the needed
 # keys and validate them.
-if [ -f .vdgg-target ]; then
-  WORKFLOW=$(grep -m1 '^WORKFLOW=' .vdgg-target | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/')
-  BASE_BRANCH=$(grep -m1 '^BASE_BRANCH=' .vdgg-target | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/')
+if [ -f vdgg.conf ]; then
+  WORKFLOW=$(grep -m1 '^WORKFLOW=' vdgg.conf | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/')
+  BASE_BRANCH=$(grep -m1 '^BASE_BRANCH=' vdgg.conf | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/')
   case "$WORKFLOW" in trunk|branch-pr) ;; *) WORKFLOW=branch-pr ;; esac
   case "$BASE_BRANCH" in ''|*[!A-Za-z0-9._/-]*) BASE_BRANCH="" ;; esac
 fi
@@ -456,19 +456,19 @@ source "$VDGG_CODEX_SKILL_DIR/scripts/vdgg-state.sh"
 vdgg_review_run codex exec --sandbox read-only 'review the diff; exit 1 on blocking findings'
 ```
 
-`vdgg_review_run` runs `REVIEW_COMMAND` from `.vdgg-target` (or an explicit command) and writes the review sentinel only when the command exits 0; a non-zero exit propagates without writing the sentinel. Prefer a different vendor than the implementing model for the reviewer. The reviewer must be read-only: findings only, no edits. For code that ships to other machines or handles user data, the review prompt must include a security perspective (injection, secrets exposure, unsafe file/network/exec operations) — the simplify gate does not cover security.
+`vdgg_review_run` runs `REVIEW_COMMAND` from `vdgg.conf` (or an explicit command) and writes the review sentinel only when the command exits 0; a non-zero exit propagates without writing the sentinel. Prefer a different vendor than the implementing model for the reviewer. The reviewer must be read-only: findings only, no edits. For code that ships to other machines or handles user data, the review prompt must include a security perspective (injection, secrets exposure, unsafe file/network/exec operations) — the simplify gate does not cover security.
 
 ```bash
 # With an explicit command:
 vdgg_review_run codex exec --sandbox read-only 'review the diff; exit 1 on blocking findings'
 
-# Using REVIEW_COMMAND from .vdgg-target (no args):
+# Using REVIEW_COMMAND from vdgg.conf (no args):
 vdgg_review_run
 ```
 
 For a **subjective artifact** (docs, copy, naming, design — where quality is a judgment, not something a test can decide), this review pass can be the `MAGI` skill (installed as `zmagi`, formerly `magi`) when it is present: run MAGI as the review, write its verdict line to `tasks/vdgg/{id}/magi-verdict.md`, and record the gate with `vdgg_review_run grep -q '^MAGI判定: 可決' tasks/vdgg/{id}/magi-verdict.md`. If MAGI is not installed, do the focused review yourself as above. MAGI judges desirability, not code correctness — correctness still rides on tests and your review.
 
-Relevant `.vdgg-target` key for Step 7:
+Relevant `vdgg.conf` key for Step 7:
 
 ```bash
 # External review command. Must exit 0 to pass. Use a different vendor.
@@ -615,7 +615,7 @@ source "$VDGG_CODEX_SKILL_DIR/scripts/vdgg-state.sh"
 vdgg_state_advance 8 progress
 ```
 
-Update `progress.md`, update configured version files if `.vdgg-target` requires it, and ask the user for validation when needed.
+Update `progress.md`, update configured version files if `vdgg.conf` requires it, and ask the user for validation when needed.
 
 Check whether all tasks are complete:
 
@@ -679,7 +679,7 @@ if [ "${VDGG_AUTO_MERGE:-}" = "on" ]; then
 fi
 ```
 
-`trunk` workflow is allowed only when `.vdgg-target` explicitly sets `WORKFLOW=trunk`.
+`trunk` workflow is allowed only when `vdgg.conf` explicitly sets `WORKFLOW=trunk`.
 
 ## Clear State And Finish
 

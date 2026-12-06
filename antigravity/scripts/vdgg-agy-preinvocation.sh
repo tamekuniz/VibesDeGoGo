@@ -45,11 +45,13 @@ done < "$STATE_FILE"
 MSG="VDGG active: id=${VDGG_ID} step=${STEP} phase=${PHASE} loop=${LOOP_COUNT:-0}"
 [ -n "$CURRENT_TASK" ] && MSG="${MSG} task=${CURRENT_TASK}"
 [ -n "$FORMATION" ] && MSG="${MSG} formation=${FORMATION}"
-_COMP_MIN="${VDGG_COMPACTION_MIN_LOOP:-3}"
-if [ -f "$ROOT/.vdgg-target" ]; then
-  _TMIN=$(grep -m1 '^VDGG_COMPACTION_MIN_LOOP=' "$ROOT/.vdgg-target" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' || true)
-  [ -n "$_TMIN" ] && _COMP_MIN="$_TMIN"
-fi
+_COMP_MIN="${VDGG_COMPACTION_MIN_LOOP:-}"
+_CFG_DIR="${VDGG_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/vdgg}"
+for _cf in "$ROOT/vdgg.conf" "$_CFG_DIR/default.conf"; do
+  [ -z "$_COMP_MIN" ] && [ -f "$_cf" ] || continue
+  _COMP_MIN=$(grep -m1 '^VDGG_COMPACTION_MIN_LOOP=' "$_cf" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/; s/^'\''(.*)'\''$/\1/' || true)
+done
+_COMP_MIN="${_COMP_MIN:-3}"
 if [ "${LOOP_COUNT:-0}" -ge "$_COMP_MIN" ] 2>/dev/null; then
   _ACK_LOOP=0
   [ -f "$ROOT/.codex/.vdgg-compacted-${VDGG_ID}" ] && _ACK_LOOP=$(sed -n 's/^loop=//p' "$ROOT/.codex/.vdgg-compacted-${VDGG_ID}" 2>/dev/null | head -n1)

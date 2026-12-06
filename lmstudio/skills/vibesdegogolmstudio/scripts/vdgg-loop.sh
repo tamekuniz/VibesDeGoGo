@@ -34,7 +34,7 @@
 # On SUSPECT/DEAD only, a small watchdog AI may be consulted (advisory):
 # WATCH_LLM_CMD="<cmd taking the prompt on stdin>" or WATCH_API_BASE +
 # WATCH_MODEL (OpenAI-compatible /chat/completions — works with LM Studio's
-# or llama.cpp's server) in .vdgg-target. The AI never enforces anything.
+# or llama.cpp's server) in vdgg.conf. The AI never enforces anything.
 #
 # Gates enforced (mirroring the other editions):
 #   requirements freeze — the first `advance 3 investigating` freezes
@@ -45,7 +45,7 @@
 #     (written by the human or the metronome) must be answered in progress.md
 #     under `### Intervention: <id>` with a non-empty body before any
 #     transition proceeds.
-#   stuck detection — after STUCK_AFTER (default 2, .vdgg-target) consecutive
+#   stuck detection — after STUCK_AFTER (default 2, vdgg.conf) consecutive
 #     retry loops with an unchanged code fingerprint, `loop` is refused until
 #     tasks/vdgg/{id}/dead-ends.md has grown.
 #   acceptance (from infinitLooper) — every bullet under "## Acceptance
@@ -54,7 +54,7 @@
 #     sidecar per loop. `advance 7 verified` requires a clean verdict for
 #     the current loop whose requirements sha256 still matches — the bar
 #     cannot be lowered after it was proven.
-#   plan size (opt-in) — TASK_SIZE=<n> in .vdgg-target (or
+#   plan size (opt-in) — TASK_SIZE=<n> in vdgg.conf (or
 #     TASK_SIZE_<formation>=<n> to scale the cap with the active formation,
 #     e.g. small for a local-model executor, larger for a strong one) caps
 #     the `### Location` blocks one task in todo.md may carry; `advance 5
@@ -107,8 +107,11 @@ vdgg_lm_fingerprint() {
 }
 
 vdgg_lm_cfg() { # key default
-    local v
-    v=$(grep -m1 "^$1=" "$ROOT/.vdgg-target" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' | head -1)
+    local v="" cfg_dir="${VDGG_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/vdgg}" f
+    for f in "$ROOT/vdgg.conf" "$cfg_dir/default.conf"; do
+        [ -z "$v" ] && [ -f "$f" ] || continue
+        v=$(grep -m1 "^$1=" "$f" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/; s/^'\''(.*)'\''$/\1/' | head -1)
+    done
     case "$v" in ''|*[!0-9]*|0) v="$2" ;; esac
     printf '%s\n' "$v"
 }
@@ -249,7 +252,7 @@ vdgg_lm_stuck_gate() {
 
 # --- plan size gate (TASK_SIZE) ---------------------------------------------
 #
-# The cap lives in .vdgg-target so it follows the workforce, not the code:
+# The cap lives in vdgg.conf so it follows the workforce, not the code:
 # TASK_SIZE_<formation> wins over TASK_SIZE, so a formation that seats a
 # small local model on the executor can carry a tighter cap while a strong
 # executor gets a looser one — no model registry in the core, and a new
@@ -505,7 +508,12 @@ vdgg_lm_acceptance_gate() {
 
 # Raw (possibly quoted) config value; empty when unset.
 vdgg_lm_cfg_raw() { # key
-    grep -m1 "^$1=" "$ROOT/.vdgg-target" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/; s/^'"'"'(.*)'"'"'$/\1/' | head -1
+    local v="" cfg_dir="${VDGG_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/vdgg}" f
+    for f in "$ROOT/vdgg.conf" "$cfg_dir/default.conf"; do
+        [ -z "$v" ] && [ -f "$f" ] || continue
+        v=$(grep -m1 "^$1=" "$f" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/; s/^'"'"'(.*)'"'"'$/\1/' | head -1)
+    done
+    printf '%s\n' "$v"
 }
 
 # Deterministic pulse card.
@@ -560,8 +568,8 @@ vdgg_lm_cmd_watch_status() {
 # Advisory AI consult shared by watch-tick and mine.
 # Resolution order:
 #   1. Active Formation seat `watch:` (WATCH_AI) via core vdgg_executor_run
-#   2. .vdgg-target WATCH_LLM_CMD
-#   3. .vdgg-target WATCH_API_BASE + WATCH_MODEL (OpenAI-compatible)
+#   2. vdgg.conf WATCH_LLM_CMD
+#   3. vdgg.conf WATCH_API_BASE + WATCH_MODEL (OpenAI-compatible)
 vdgg_lm_consult_ai() {
     local prompt="$1"
     local out="" formation="" spec="" tmp_in="" tmp_out="" cmd="" base="" model=""
@@ -881,9 +889,64 @@ vdgg_lm_cmd_loop() {
     vdgg_lm_beat
 }
 
+vdgg_lm_cmd_init_config() {
+    local mode="${1:-}" dest
+    if [ "$mode" = "--global" ]; then
+        local cfg_dir="${VDGG_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/vdgg}"
+        mkdir -p "$cfg_dir"
+        dest="$cfg_dir/default.conf"
+    else
+        dest="$ROOT/vdgg.conf"
+    fi
+    if [ -f "$dest" ]; then
+        printf 'vdgg-loop: already exists: %s\n' "$dest" >&2
+        return 0
+    fi
+    cat > "$dest" <<'EOF'
+# VibesDeGoGo! configuration (human-edited; AI cannot modify this file)
+# Project root `vdgg.conf` overrides `~/.config/vdgg/default.conf`.
+# Uncomment or edit values to enable/disable features.
+
+# --- Workflow ---
+# branch-pr (default): work on a feature branch and open a PR (human approves merge)
+# trunk: commit directly on the base branch
+WORKFLOW=branch-pr
+# BASE_BRANCH=main
+
+# --- Step 0: Grill Me (requirements interrogator before planning) ---
+# on (default) | auto (ambiguous/high-stakes tasks only) | off (disable)
+GRILLME=on
+
+# --- Safety & Quality Gates ---
+# Pre-commit Confession & independent audit: on (default) | off
+VDGG_CONFESSION=on
+# Content Guard: warn (default) | block (blocks high/medium findings)
+VDGG_GUARD=warn
+# Step-specific best-practice guides on transition: on (default) | off
+VDGG_GUIDES=on
+# Context refresh compaction trigger loop threshold (default 3)
+VDGG_COMPACTION_MIN_LOOP=3
+
+# --- Entry Gate (project-local vdgg.conf only; ignored in default.conf) ---
+# Set to `on` to block code edits until `vdgg_state_init` arms a session.
+# VDGG_REQUIRED=on
+
+# --- Review & Testing ---
+# REVIEW_COMMAND=
+# TEST_COMMAND_PATTERN=
+# GUARD_ALLOW_HOSTS=
+
+# --- Plan & Loop Limits ---
+# TASK_SIZE=4
+# STUCK_AFTER=2
+EOF
+    printf 'vdgg-loop: created %s\n' "$dest"
+}
+
 cmd="${1:-help}"
 shift 2>/dev/null || true
 case "$cmd" in
+    init-config)     vdgg_lm_cmd_init_config "${1:-}" ;;
     advance)         vdgg_lm_cmd_advance "${1:-}" "${2:-}" ;;
     loop)            vdgg_lm_cmd_loop "${1:-}" "${2:-}" ;;
     beat)            need_session; vdgg_lm_beat ;;

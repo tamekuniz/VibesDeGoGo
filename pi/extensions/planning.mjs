@@ -70,7 +70,7 @@ function location(root, body) {
     catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
   const relPath = relative(root, path).toLowerCase();
-  if (/^(?:\.git(?:\/|$)|\.vdgg-target$|\.(?:codex|claude)\/\.vdgg-|tasks\/vdgg(?:\/|$))/.test(relPath)) throw new Error('Location targets protected workflow files');
+  if (/^(?:\.git(?:\/|$)|vdgg\.conf$|\.(?:codex|claude)\/\.vdgg-|tasks\/vdgg(?:\/|$))/.test(relPath)) throw new Error('Location targets protected workflow files');
   let ancestor = path;
   while (!existsSync(ancestor) && dirname(ancestor) !== ancestor) ancestor = dirname(ancestor);
   if (!existsSync(path) && !lstatSync(ancestor).isDirectory()) throw new Error('New Location must have a directory ancestor');

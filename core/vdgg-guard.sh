@@ -13,7 +13,7 @@
 #   10  findings printed on stdout
 #   1   usage / I/O error
 #
-# Allowlisting: GUARD_ALLOW_HOSTS (env or .vdgg-target in cwd, space-separated)
+# Allowlisting: GUARD_ALLOW_HOSTS (env, vdgg.conf in cwd, or default.conf, space-separated)
 # extends the default allowlist. Exact host or subdomain match only.
 set -u
 
@@ -26,8 +26,12 @@ _vgg_load_allow() {
     local v=""
     if [ -n "${GUARD_ALLOW_HOSTS:-}" ]; then
         v="$GUARD_ALLOW_HOSTS"
-    elif [ -f .vdgg-target ]; then
-        v=$(grep -m1 '^GUARD_ALLOW_HOSTS=' .vdgg-target 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' || true)
+    else
+        local _cfg_dir="${VDGG_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/vdgg}" _cf
+        for _cf in vdgg.conf "$_cfg_dir/default.conf"; do
+            [ -z "$v" ] && [ -f "$_cf" ] || continue
+            v=$(grep -m1 '^GUARD_ALLOW_HOSTS=' "$_cf" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/; s/^'\''(.*)'\''$/\1/' || true)
+        done
     fi
     printf '%s %s' "$_VGG_DEFAULT_ALLOW" "$v"
 }

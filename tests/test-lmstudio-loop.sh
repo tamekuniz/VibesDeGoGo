@@ -84,7 +84,7 @@ write_todo_bad() {
 write_todo_small() {
     printf '## T1: first change\n\n### Location\n`src/a.sh:1`\n\n### Intent\none place\n\n## T2: second change\n\n### Location\n`src/c.sh:1`\n\n### Intent\none place\n' > "$BOX/tasks/vdgg/$ID/todo.md"
 }
-printf 'TASK_SIZE=1\n' > "$BOX/.vdgg-target"
+printf 'TASK_SIZE=1\n' > "$BOX/vdgg.conf"
 write_todo_bad
 STATUS=$(run_loop advance 5 task-selected)
 assert_exit_code 1 "$STATUS" "TASK_SIZE blocks an oversized task"
@@ -96,14 +96,14 @@ assert_exit_code 0 "$STATUS" "compliant plan passes the gate"
 
 # per-formation override: TASK_SIZE_<formation> wins over TASK_SIZE
 sed -i.bak 's/^formation=$/formation=qwen/' "$BOX/.codex/.vdgg-state-$ID" && rm -f "$BOX/.codex/.vdgg-state-$ID.bak"
-printf 'TASK_SIZE=9\nTASK_SIZE_qwen=1\n' > "$BOX/.vdgg-target"
+printf 'TASK_SIZE=9\nTASK_SIZE_qwen=1\n' > "$BOX/vdgg.conf"
 write_todo_bad
 STATUS=$(run_loop advance 5 task-selected)
 assert_exit_code 1 "$STATUS" "formation-scoped cap applies"
 write_todo_small
 STATUS=$(run_loop advance 5 task-selected)
 assert_exit_code 0 "$STATUS" "compliant plan passes the formation-scoped gate"
-rm "$BOX/.vdgg-target"
+rm "$BOX/vdgg.conf"
 
 # --- interventions -------------------------------------------------------------
 printf '## I-1: stop touching that module\nuse the adapter instead\n' > "$BOX/tasks/vdgg/$ID/interventions.md"
@@ -181,7 +181,7 @@ assert_exit_code 0 "$STATUS" "watch-tick succeeds"
 assert_file_exists "$BOX/tasks/vdgg/$ID/watchlog.md" "tick logs the watchlog"
 assert_contains "$(cat "$BOX/tasks/vdgg/$ID/watchlog.md")" "verdict=ALIVE" "watchlog records the ALIVE pulse"
 
-printf 'WATCH_BEAT_LIVE=1\n' > "$BOX/.vdgg-target"
+printf 'WATCH_BEAT_LIVE=1\n' > "$BOX/vdgg.conf"
 sleep 2
 STATUS=$(run_loop watch-status)
 assert_contains "$(cat /tmp/vdgg-loop-test.out)" "watch_verdict=SUSPECT" "stale beat with no stop note is SUSPECT"
@@ -190,11 +190,11 @@ printf 'stopped | ask-continue | waiting for the user\n' > "$BOX/tasks/vdgg/$ID/
 STATUS=$(run_loop watch-status)
 assert_contains "$(cat /tmp/vdgg-loop-test.out)" "watch_verdict=IDLE" "a stop note downgrades the stale beat to IDLE"
 rm "$BOX/tasks/vdgg/$ID/status.md"
-printf 'WATCH_BEAT_LIVE=1\nWATCH_STALL=1\n' > "$BOX/.vdgg-target"
+printf 'WATCH_BEAT_LIVE=1\nWATCH_STALL=1\n' > "$BOX/vdgg.conf"
 STATUS=$(run_loop watch-status)
 assert_contains "$(cat /tmp/vdgg-loop-test.out)" "watch_verdict=DEAD" "past WATCH_STALL with no stop note is DEAD"
 
-printf 'WATCH_BEAT_LIVE=1\nWATCH_STALL=1\nWATCH_LLM_CMD=echo "VERDICT: INTERVENE try the adapter"\n' > "$BOX/.vdgg-target"
+printf 'WATCH_BEAT_LIVE=1\nWATCH_STALL=1\nWATCH_LLM_CMD=echo "VERDICT: INTERVENE try the adapter"\n' > "$BOX/vdgg.conf"
 STATUS=$(run_loop watch-tick)
 assert_exit_code 0 "$STATUS" "tick with a watchdog AI succeeds"
 assert_contains "$(cat "$BOX/tasks/vdgg/$ID/watchlog.md")" "VERDICT: INTERVENE" "AI consult lands in the watchlog"
@@ -207,7 +207,7 @@ assert_contains "$OUT" "watch_verdict=" "status shows the pulse card"
 assert_contains "$OUT" "freeze=" "status shows the freeze state"
 assert_contains "$OUT" "acceptance_loop=" "status shows the acceptance state"
 
-printf 'WATCH_BEAT_LIVE=1\nWATCH_STALL=1\nWATCH_LLM_CMD=echo "VERDICT: INTERVENE check the tests first"\nWATCH_RESUME=on\nWATCH_RESUME_CMD=true\n' > "$BOX/.vdgg-target"
+printf 'WATCH_BEAT_LIVE=1\nWATCH_STALL=1\nWATCH_LLM_CMD=echo "VERDICT: INTERVENE check the tests first"\nWATCH_RESUME=on\nWATCH_RESUME_CMD=true\n' > "$BOX/vdgg.conf"
 STATUS=$(run_loop watch-tick)
 assert_exit_code 0 "$STATUS" "auto-resume tick succeeds"
 assert_contains "$(cat "$BOX/tasks/vdgg/$ID/interventions.md")" "I-watch-" "INTERVENE lands in interventions.md"
@@ -227,7 +227,7 @@ assert_contains "$(cat "$BOX/tasks/vdgg/improvements/lesson-candidates.md")" "##
 # gate-ahead: force the state file to step 4 and give an ALIVE pulse; a
 # missing todo.md must surface as a gate-ahead block in the watchlog.
 sed -i.bak 's/^step=.*/step=4/' "$BOX/.codex/.vdgg-state-$ID" && rm -f "$BOX/.codex/.vdgg-state-$ID.bak"
-printf 'WATCH_LLM_CMD=echo "VERDICT: LEAVE"\n' > "$BOX/.vdgg-target"
+printf 'WATCH_LLM_CMD=echo "VERDICT: LEAVE"\n' > "$BOX/vdgg.conf"
 STATUS=$(run_loop beat)
 STATUS=$(run_loop watch-tick)
 assert_exit_code 0 "$STATUS" "alive tick succeeds"
@@ -322,7 +322,7 @@ assert_contains "$(cat /tmp/vdgg-loop-test2.out)" "added=2, pending=2" "followup
 STATUS=$(run_loop2 followups)
 assert_exit_code 0 "$STATUS" "followups re-run succeeds"
 assert_contains "$(cat /tmp/vdgg-loop-test2.out)" "added=0, pending=2" "followups deduplicates already-collected entries"
-printf 'VDGG_CONFESSION=off\n' > "$BOX2/.vdgg-target"
+printf 'VDGG_CONFESSION=off\n' > "$BOX2/vdgg.conf"
 STATUS=$(run_loop2 advance 10 commit)
 assert_exit_code 0 "$STATUS" "advance 10 commit ok"
 STATUS=$(run_loop2 loop 6 implementing)

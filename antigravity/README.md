@@ -35,7 +35,7 @@ ln -s /path/to/VibesDeGoGo/antigravity .agents/plugins/vibesdegogo
 
 Antigravity のチャットで **`vibesdegogo-agy` スキルを使って実装して**（または「VibesDeGoGo で進めて」）と依頼します。
 
-- セッション開始（`vdgg_state_init`）までは通常のチャットと変わらず邪魔をしません（`.vdgg-target` に `VDGG_REQUIRED=on` を書いたリポジトリでは開始前の編集もブロックします）。
+- セッション開始（`vdgg_state_init`）までは通常のチャットと変わらず邪魔をしません（`vdgg.conf` に `VDGG_REQUIRED=on` を書いたリポジトリでは開始前の編集もブロックします）。
 - 状態ファイルは Codex / pi 版と同じ `.codex/.vdgg-*` と `tasks/vdgg/{id}/` を使います。
 - **同一リポジトリルートで Codex / pi / Antigravity の VDGG を並行実行しないでください**（並行時は別 worktree を使用）。
 
