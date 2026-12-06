@@ -172,6 +172,16 @@ _VDGG_CX_HOOK_DIR=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 . "${_VDGG_CX_HOOK_DIR}/vdgg-evidence.sh"
 READ_LOG="$CWD/.codex/.vdgg-read-${VDGG_ID}"
 
+# Guard (content scanner): active in hooks when VDGG_GUARD=block.
+if [ "$TOOL_NAME" = "Bash" ] && [ -n "$COMMAND" ]; then
+  if _vdgg_guard_out=$(_vdgg_ev_guard_command "$COMMAND" "$CWD"); then
+    :
+  else
+    block "the Guard flagged this command (VDGG_GUARD=block):
+$_vdgg_guard_out"
+  fi
+fi
+
 # A transition whose step/phase is not literal (a variable, $'...', a
 # backslash) cannot be judged against the gates, so it is refused.
 if [ "$TOOL_NAME" = "Bash" ] && ! _vdgg_ev_transitions_literal "$COMMAND"; then

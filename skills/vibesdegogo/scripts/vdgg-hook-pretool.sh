@@ -319,6 +319,10 @@ case "$TOOL_NAME" in
                 echo "VibesDeGoGo! [${VDGG_ID}]: write vdgg_state_advance/loop/write with a literal step and phase (e.g. vdgg_state_advance 4 planning); variables, escapes and \$'...' cannot be checked against the gates." >&2
                 exit 2
             fi
+            if ! _vdgg_guard_out=$(_vdgg_ev_guard_command "$COMMAND" "$CWD"); then
+                printf 'VibesDeGoGo! [%s]: the Guard flagged this command (VDGG_GUARD=block):\n%s\n' "${VDGG_ID}" "$_vdgg_guard_out" >&2
+                exit 2
+            fi
         fi
         ;;
     Agent)

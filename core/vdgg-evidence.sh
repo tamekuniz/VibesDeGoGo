@@ -955,6 +955,87 @@ _vdgg_ev_protected_path() {
     return 1
 }
 
+# --- Guard (content scanner) --------------------------------------------------
+# Canonical scanner lives next to this file in core/vdgg-guard.sh.
+# Default mode warns on vdgg_patch_apply without blocking; VDGG_GUARD=block
+# (env or .vdgg-target) blocks on high/medium findings (low-only findings still
+# warn without halting routine work).
+_VDGG_EV_CORE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
+
+_vdgg_ev_guard_mode() {
+    local cwd="${1:-${VDGG_CWD:-$PWD}}" v="${VDGG_GUARD:-}"
+    if [ -z "$v" ] && [ -f "$cwd/.vdgg-target" ]; then
+        v=$(grep -m1 '^VDGG_GUARD=' "$cwd/.vdgg-target" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' || true)
+    fi
+    printf '%s\n' "$v"
+}
+
+_vdgg_ev_guard_has_blocking_severity() {
+    printf '%s\n' "$1" | grep -qE '^\[VDGG Guard\] severity=(high|medium) '
+}
+
+_vdgg_ev_guard_patch() {
+    local copy="$1" rel="$2" guard_script="${_VDGG_EV_CORE_DIR}/vdgg-guard.sh"
+    local tmp out rc mode
+    if [ ! -f "$guard_script" ]; then
+        printf 'vdgg_patch_apply: vdgg-guard.sh is missing in core/; reinstall the skill\n' >&2
+        return 1
+    fi
+    if ! tmp=$(mktemp "$VDGG_STATE_DIR/.vdgg-guard-lines.XXXXXX" 2>/dev/null); then
+        printf 'vdgg_patch_apply: cannot create a temp file for the Guard scan\n' >&2
+        return 1
+    fi
+    awk '
+        /^diff --git / || /^(---|\+\+\+) / { print; next }
+        /^\+/ && $0 !~ /^\+\+\+/ { print substr($0, 2) }
+    ' "$copy" > "$tmp"
+    if out=$( (cd "${VDGG_CWD:-$PWD}" && bash "$guard_script" "$tmp") 2>&1 ); then
+        rc=0
+    else
+        rc=$?
+    fi
+    rm -f "$tmp"
+    [ "$rc" -eq 0 ] && return 0
+    if [ "$rc" -ne 10 ]; then
+        printf 'vdgg_patch_apply: the Guard scanner failed (exit %s); the patch is not applied blindly\n' "$rc" >&2
+        return 1
+    fi
+    mode=$(_vdgg_ev_guard_mode "${VDGG_CWD:-$PWD}")
+    if [ "$mode" = "block" ] && _vdgg_ev_guard_has_blocking_severity "$out"; then
+        printf 'vdgg_patch_apply: [VDGG Guard] %s was flagged and VDGG_GUARD=block refuses the patch:\n%s\n' "$rel" "$out" >&2
+        return 1
+    fi
+    printf 'vdgg_patch_apply: [VDGG Guard warning] %s — applied in warn mode; verify findings:\n%s\n' "$rel" "$out" >&2
+    return 0
+}
+
+# Used by PreToolUse hooks when VDGG_GUARD=block.
+# Returns 0 to allow, 10 with findings on stdout to block, 1 on scanner error.
+_vdgg_ev_guard_command() {
+    local cmd="$1" cwd="${2:-$PWD}" guard_script="${_VDGG_EV_CORE_DIR}/vdgg-guard.sh"
+    local mode out rc
+    mode=$(_vdgg_ev_guard_mode "$cwd")
+    [ "$mode" = "block" ] || return 0
+    if [ ! -f "$guard_script" ]; then
+        printf 'vdgg-guard.sh is missing in core/; reinstall the skill.\n'
+        return 1
+    fi
+    if out=$( (cd "$cwd" && printf '%s\n' "$cmd" | bash "$guard_script") 2>&1 ); then
+        return 0
+    else
+        rc=$?
+    fi
+    if [ "$rc" -eq 10 ]; then
+        if _vdgg_ev_guard_has_blocking_severity "$out"; then
+            printf '%s\n' "$out"
+            return 10
+        fi
+        return 0
+    fi
+    printf 'the Guard scanner failed (exit %s); the command is not run blindly.\n' "$rc"
+    return 1
+}
+
 # Step 6 (patch first): check a unified diff under tasks/vdgg/<id>/patch/ with
 # `git apply --check`, then apply it. Every file it touches must be on the
 # task allowlist (exact paths, like vdgg_task_check_allowlist), must not be a
@@ -1076,6 +1157,7 @@ EOF
         printf 'vdgg_patch_apply: the patch touches %s files; more than 3 means the task is too big, split it (Step 4 sizing)\n' "$nfiles" >&2
         return 1
     fi
+    _vdgg_ev_guard_patch "$copy" "$rel" || return 1
     if ! git -C "$VDGG_CWD" apply --recount -- "$copy"; then
         printf 'vdgg_patch_apply: git apply failed after a passing --check\n' >&2
         return 1
