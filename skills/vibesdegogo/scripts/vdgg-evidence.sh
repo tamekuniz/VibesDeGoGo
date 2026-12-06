@@ -70,7 +70,7 @@ _vdgg_ev_step_phase_ok() {
         3:investigating) from="requirements investigating" ;;
         4:planning) from="investigating planning" ;;
         5:task-selected) from="planning task-selected progress" ;;
-        6:implementing) from="task-selected implementing reflection" ;;
+        6:implementing) from="task-selected implementing reflection commit" ;;
         6:reflection) from="testing reflection" ;;
         7:testing) from="implementing testing" ;;
         7:verified) from="testing verified" ;;

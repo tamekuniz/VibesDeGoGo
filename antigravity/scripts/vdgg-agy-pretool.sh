@@ -7,6 +7,11 @@
 
 set -euo pipefail
 
+if [ "${VDGG_HOOK_BYPASS:-0}" = "1" ]; then
+  printf '{"decision":"allow"}\n'
+  exit 0
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd -P)"
 # shellcheck source=vdgg-agy-common.sh
 . "$SCRIPT_DIR/vdgg-agy-common.sh"

@@ -585,19 +585,48 @@ rm -f .vdgg-target
 
 vdgg_state_clear >/dev/null 2>&1
 
-# _vdgg_ensure_gitignore: appends marker once; idempotent on second call.
+# _vdgg_ensure_gitignore: appends marker to .git/info/exclude once without touching .gitignore; idempotent on second call.
 printf '# existing\n' > .gitignore
 vdgg_state_init >/tmp/vdgg-test-codex-gitignore-init.out 2>/tmp/vdgg-test-codex-gitignore-init.err
 IDG=$(vdgg_get_id)
-MARKER_COUNT=$(grep -c '# Codex / VibesDeGoGo!' .gitignore || true)
-assert_eq "1" "$MARKER_COUNT" "Codex ensure_gitignore appends marker exactly once"
-PATTERN_COUNT=$(grep -c '\.codex/\.vdgg-\*' .gitignore || true)
-assert_eq "1" "$PATTERN_COUNT" "Codex ensure_gitignore appends .codex/.vdgg-* pattern"
+GITIGNORE_MARKER_COUNT=$(grep -c '# Codex / VibesDeGoGo!' .gitignore || true)
+assert_eq "0" "$GITIGNORE_MARKER_COUNT" "Codex ensure_gitignore does not dirty tracked .gitignore"
+EXCLUDE_FILE=$(git rev-parse --git-path info/exclude)
+MARKER_COUNT=$(grep -c '# Codex / VibesDeGoGo!' "$EXCLUDE_FILE" || true)
+assert_eq "1" "$MARKER_COUNT" "Codex ensure_gitignore appends marker to info/exclude exactly once"
+PATTERN_COUNT=$(grep -c '\.codex/\.vdgg-\*' "$EXCLUDE_FILE" || true)
+assert_eq "1" "$PATTERN_COUNT" "Codex ensure_gitignore appends .codex/.vdgg-* pattern to info/exclude"
 
 # Second init would fail (session active); call the function directly to check idempotency.
 _vdgg_ensure_gitignore >/dev/null 2>&1
-MARKER_COUNT2=$(grep -c '# Codex / VibesDeGoGo!' .gitignore || true)
+MARKER_COUNT2=$(grep -c '# Codex / VibesDeGoGo!' "$EXCLUDE_FILE" || true)
 assert_eq "1" "$MARKER_COUNT2" "Codex ensure_gitignore is idempotent (marker appears exactly once)"
+
+# invalid phase error lists valid phases.
+vdgg_state_write 1 bogusphase 0 >/tmp/vdgg-test-codex-badphase.out 2>/tmp/vdgg-test-codex-badphase.err
+BADPHASE_RC=$?
+assert_exit_code 1 "$BADPHASE_RC" "Codex vdgg_state_write rejects invalid phase"
+assert_contains "$(cat /tmp/vdgg-test-codex-badphase.err)" "declare|requirements|investigating" "Codex invalid phase message lists valid phases"
+
+# step=9 (commit) -> loop 6 implementing rework transition is allowed.
+vdgg_state_advance 2 requirements >/dev/null 2>&1
+vdgg_state_advance 3 investigating >/dev/null 2>&1
+vdgg_state_advance 4 planning >/dev/null 2>&1
+vdgg_state_advance 5 task-selected >/dev/null 2>&1
+vdgg_state_advance 6 implementing >/dev/null 2>&1
+vdgg_state_advance 7 testing >/dev/null 2>&1
+vdgg_state_advance 7 verified >/dev/null 2>&1
+vdgg_state_advance 8 progress >/dev/null 2>&1
+vdgg_state_advance 9 commit >/dev/null 2>&1
+vdgg_state_loop 6 implementing >/tmp/vdgg-test-codex-9to6.out 2>/tmp/vdgg-test-codex-9to6.err
+REWORK_RC=$?
+assert_exit_code 0 "$REWORK_RC" "Codex allows rework loop from step 9 (commit) to step 6 (implementing)"
+REWORK_STEP=$(grep '^step=' ".codex/.vdgg-state-${IDG}" | cut -d= -f2)
+REWORK_PHASE=$(grep '^phase=' ".codex/.vdgg-state-${IDG}" | cut -d= -f2)
+REWORK_LOOP=$(grep '^loop_count=' ".codex/.vdgg-state-${IDG}" | cut -d= -f2)
+assert_eq "6" "$REWORK_STEP" "Codex 9->6 rework lands at step 6"
+assert_eq "implementing" "$REWORK_PHASE" "Codex 9->6 rework lands at phase implementing"
+assert_eq "1" "$REWORK_LOOP" "Codex 9->6 rework increments loop_count"
 
 vdgg_state_clear >/dev/null 2>&1
 rm -f .gitignore

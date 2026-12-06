@@ -237,4 +237,79 @@ STATUS=$(run_loop beat)
 assert_exit_code 0 "$STATUS" "beat passes"
 assert_file_exists "$BOX/.codex/.vdgg-beat-$ID" "beat file touched"
 
+# --- VDGG_CWD fallback from outside repo --------------------------------------
+set +e
+(
+    cd /tmp || exit 1
+    unset VDGG_LM_ROOT
+    VDGG_CWD="$BOX" VDGG_CODEX_SKILL_DIR="$ROOT/.agents/skills/vibesdegogo" \
+        bash "$L" status >/tmp/vdgg-loop-cwd.out 2>/tmp/vdgg-loop-cwd.err
+)
+CWD_RC=$?
+set -e
+assert_exit_code 0 "$CWD_RC" "vdgg-loop honors VDGG_CWD when invoked outside repo"
+assert_contains "$(cat /tmp/vdgg-loop-cwd.out)" "id=$ID" "VDGG_CWD resolves the active session"
+
+# --- ### heading acceptance criteria + pre-freeze validation + 9->6 loop ------
+BOX2="$TMPDIR_VDGG/repo2"
+mkdir -p "$BOX2/src"
+(
+    cd "$BOX2" || exit 1
+    git init -q .
+    git config user.email vdgg-test@example.com
+    git config user.name vdgg-test
+    printf 'one\n' > src/a.sh
+    git add -A && git commit -qm init
+    VDGG_CWD="$BOX2"
+    unset VDGG_FORMATION
+    source "$ROOT/.agents/skills/vibesdegogo/scripts/vdgg-state.sh"
+    vdgg_state_init >/dev/null 2>&1
+)
+ID2="$(cat "$BOX2/.codex/.vdgg-active")"
+REQ2="$BOX2/tasks/vdgg/$ID2/requirements.md"
+run_loop2() {
+    set +e
+    (
+        cd /tmp || exit 1
+        unset VDGG_LM_ROOT
+        VDGG_CWD="$BOX2" VDGG_CODEX_SKILL_DIR="$ROOT/.agents/skills/vibesdegogo" \
+            bash "$L" "$@" >/tmp/vdgg-loop-test2.out 2>/tmp/vdgg-loop-test2.err
+    )
+    local rc=$?
+    set -e
+    echo "$rc"
+}
+STATUS=$(run_loop2 advance 2 requirements)
+assert_exit_code 0 "$STATUS" "repo2 advance 2 ok"
+printf '## Acceptance criteria\nJust prose with no criteria bullets or headings.\n' > "$REQ2"
+STATUS=$(run_loop2 advance 3 investigating)
+assert_exit_code 1 "$STATUS" "advance 3 blocks freeze when 0 acceptance criteria are extracted"
+assert_contains "$(cat /tmp/vdgg-loop-test2.err)" "0 acceptance criteria" "pre-freeze block explains empty criteria"
+
+cat > "$REQ2" <<'EOF'
+## Acceptance criteria
+
+### AC-1: repo root file exists
+- nested bullet explanation must not split into a separate criterion
+```bash
+test -f src/a.sh
+```
+EOF
+STATUS=$(run_loop2 advance 3 investigating)
+assert_exit_code 0 "$STATUS" "advance 3 accepts ### heading acceptance criteria"
+STATUS=$(run_loop2 advance 4 planning)
+STATUS=$(run_loop2 advance 5 task-selected)
+STATUS=$(run_loop2 advance 6 implementing)
+STATUS=$(run_loop2 advance 7 testing)
+STATUS=$(run_loop2 acceptance)
+assert_exit_code 0 "$STATUS" "acceptance runs ### heading criterion from repo root even when invoked from /tmp"
+STATUS=$(run_loop2 advance 7 verified)
+assert_exit_code 0 "$STATUS" "advance 7 verified passes with ### heading acceptance verdict"
+STATUS=$(run_loop2 advance 8 progress)
+assert_exit_code 0 "$STATUS" "advance 8 progress ok"
+STATUS=$(run_loop2 advance 9 commit)
+assert_exit_code 0 "$STATUS" "advance 9 commit ok"
+STATUS=$(run_loop2 loop 6 implementing)
+assert_exit_code 0 "$STATUS" "loop 6 implementing from step 9 (commit) succeeds"
+
 echo "lmstudio-loop: all checks passed"

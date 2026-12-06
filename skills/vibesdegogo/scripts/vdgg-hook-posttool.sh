@@ -4,6 +4,9 @@
 
 set -euo pipefail
 
+# Bypass hooks when running as an external review/executor seat.
+[ "${VDGG_HOOK_BYPASS:-0}" = "1" ] && exit 0
+
 # vdgg-state.sh is sourced LAZILY inside the simplify-sentinel branch below,
 # not at top level. This hook fires on every tool call in a VDGG-active repo;
 # ~99% of those calls do not touch the state-helper functions, so pulling the

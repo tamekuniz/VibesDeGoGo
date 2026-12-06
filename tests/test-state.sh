@@ -100,13 +100,32 @@ assert_exit_code 0 "$STATUS" "review_run uses REVIEW_COMMAND from .vdgg-target"
 assert_file_exists ".claude/.vdgg-review-sentinel-${ID2}-0" "target-config review writes sentinel"
 rm -f .vdgg-target
 
-# P1-Both-3: vdgg_state_write rejects an unknown phase (enumeration, not regex).
+# P1-Both-3: vdgg_state_write rejects an unknown phase (enumeration, not regex) and lists valid phases.
 CUR_STEP=$(grep '^step=' ".claude/.vdgg-state-${ID2}" | cut -d= -f2)
 set +e
-vdgg_state_write "$CUR_STEP" bogusphase 0 >/dev/null 2>&1
+vdgg_state_write "$CUR_STEP" bogusphase 0 >/tmp/vdgg-test-state-badphase.out 2>/tmp/vdgg-test-state-badphase.err
 STATUS=$?
 set -e
 assert_exit_code 1 "$STATUS" "unknown phase is rejected by vdgg_state_write"
+assert_contains "$(cat /tmp/vdgg-test-state-badphase.err)" "declare|requirements|investigating" "invalid phase message lists valid phases"
+
+# step=9 (commit) -> loop 6 implementing rework transition is allowed.
+vdgg_state_advance 2 requirements >/dev/null 2>&1
+vdgg_state_advance 3 investigating >/dev/null 2>&1
+vdgg_state_advance 4 planning >/dev/null 2>&1
+vdgg_state_advance 5 task-selected >/dev/null 2>&1
+vdgg_state_advance 6 implementing >/dev/null 2>&1
+vdgg_state_advance 7 testing >/dev/null 2>&1
+vdgg_state_advance 7 verified >/dev/null 2>&1
+vdgg_state_advance 8 progress >/dev/null 2>&1
+vdgg_state_advance 9 commit >/dev/null 2>&1
+set +e
+vdgg_state_loop 6 implementing >/tmp/vdgg-test-state-9to6.out 2>/tmp/vdgg-test-state-9to6.err
+REWORK_RC=$?
+set -e
+assert_exit_code 0 "$REWORK_RC" "rework loop from step 9 (commit) to step 6 (implementing) is allowed"
+assert_eq "6" "$(grep '^step=' ".claude/.vdgg-state-${ID2}" | cut -d= -f2)" "9->6 rework lands at step 6"
+assert_eq "implementing" "$(grep '^phase=' ".claude/.vdgg-state-${ID2}" | cut -d= -f2)" "9->6 rework lands at phase implementing"
 
 vdgg_state_clear >/dev/null 2>&1
 
