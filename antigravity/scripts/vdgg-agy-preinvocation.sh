@@ -42,10 +42,10 @@ while IFS='=' read -r _k _v; do
   esac
 done < "$STATE_FILE"
 
-MSG="VibesDeGoGo! active session: id=${VDGG_ID}, step=${STEP}, phase=${PHASE}, loop=${LOOP_COUNT:-0}"
-[ -n "$CURRENT_TASK" ] && MSG="${MSG}, task=${CURRENT_TASK}"
-[ -n "$FORMATION" ] && MSG="${MSG}, formation=${FORMATION}"
-MSG="${MSG}. Source \"${CODEX_SKILL_DIR}/scripts/vdgg-state.sh\" in run_command before calling vdgg_* helpers. Use literal step/phase arguments. Output [Intentional Stop] with a concrete reason only when stopping intentionally."
+MSG="VDGG active: id=${VDGG_ID} step=${STEP} phase=${PHASE} loop=${LOOP_COUNT:-0}"
+[ -n "$CURRENT_TASK" ] && MSG="${MSG} task=${CURRENT_TASK}"
+[ -n "$FORMATION" ] && MSG="${MSG} formation=${FORMATION}"
+MSG="${MSG} | source \"${CODEX_SKILL_DIR}/scripts/vdgg-state.sh\" | literal step/phase | [Intentional Stop] to pause"
 
 jq -nc --arg msg "$MSG" '{injectSteps: [{systemMessage: {systemMessage: $msg}}]}'
 exit 0
