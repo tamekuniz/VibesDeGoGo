@@ -556,6 +556,51 @@ vdgg_lm_cmd_watch_status() {
 # only for SUSPECT/DEAD and only if a watchdog AI is configured -- consult it
 # and log the advisory verdict. A tick always succeeds; the watchlog is the
 # signal.
+# Advisory AI consult shared by watch-tick and mine.
+# Resolution order:
+#   1. Active Formation seat `watch:` (WATCH_AI) via core vdgg_executor_run
+#   2. .vdgg-target WATCH_LLM_CMD
+#   3. .vdgg-target WATCH_API_BASE + WATCH_MODEL (OpenAI-compatible)
+vdgg_lm_consult_ai() {
+    local prompt="$1"
+    local out="" formation="" spec="" tmp_in="" tmp_out="" cmd="" base="" model=""
+    formation=$(sed -n 's/^formation=//p' "$STATE" 2>/dev/null | head -1)
+    if [ -n "$formation" ]; then
+        out=$(
+            set +e
+            core_state 2>/dev/null || exit 0
+            set +e
+            spec=$(vdgg_formation_resolve WATCH_AI "$formation" 2>/dev/null || true)
+            if [ -n "$spec" ] && [ "$spec" != "inline" ]; then
+                tmp_in=$(mktemp "${TMPDIR:-/tmp}/vdgg-watch-in.XXXXXX")
+                tmp_out=$(mktemp "${TMPDIR:-/tmp}/vdgg-watch-out.XXXXXX")
+                rm -f "$tmp_out"
+                printf '%s\n' "$prompt" > "$tmp_in"
+                if vdgg_executor_run WATCH_AI "$tmp_in" "$tmp_out" >/dev/null 2>&1 && [ -f "$tmp_out" ]; then
+                    head -c 4000 "$tmp_out"
+                fi
+                rm -f "$tmp_in" "$tmp_out"
+            fi
+        )
+        if [ -n "$out" ]; then
+            printf '%s' "$out"
+            return 0
+        fi
+    fi
+    cmd=$(vdgg_lm_cfg_raw WATCH_LLM_CMD)
+    base=$(vdgg_lm_cfg_raw WATCH_API_BASE)
+    model=$(vdgg_lm_cfg_raw WATCH_MODEL)
+    if [ -n "$cmd" ]; then
+        out=$(printf '%s\n' "$prompt" | sh -c "$cmd" 2>/dev/null | head -c 4000)
+    elif [ -n "$base" ] && [ -n "$model" ] && command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+        out=$(jq -n --arg m "$model" --arg p "$prompt" '{model:$m,messages:[{role:"user",content:$p}]}' \
+            | curl -s --max-time 120 -X POST "$base/chat/completions" -H 'Content-Type: application/json' -d @- 2>/dev/null \
+            | jq -r '.choices[0].message.content // empty' 2>/dev/null | head -c 4000)
+    fi
+    [ -n "$out" ] && printf '%s' "$out"
+    return 0
+}
+
 vdgg_lm_cmd_watch_tick() {
     need_session
     local live stall card verdict age fp prev moved cmd base model prompt out ts
@@ -585,24 +630,11 @@ vdgg_lm_cmd_watch_tick() {
         fi
         return 0
     fi
-    cmd=$(vdgg_lm_cfg_raw WATCH_LLM_CMD)
-    base=$(vdgg_lm_cfg_raw WATCH_API_BASE)
-    model=$(vdgg_lm_cfg_raw WATCH_MODEL)
-    if [ -z "$cmd" ] && { [ -z "$base" ] || [ -z "$model" ]; }; then
-        return 0
-    fi
     prompt=$(printf 'You are the VDGG metronome (external watchdog). A coding agent session looks stuck. Pulse card:\n%s\n\nStop Note (tasks/vdgg/%s/status.md):\n%s\n\nRecent dead ends:\n%s\n\nStuck sidecar:\n%s\n\nDecide ONE of: LEAVE (benign), ESCALATE (wake the user: say why in one line), INTERVENE (write the exact short instruction the worker should get). Answer in at most 3 lines: VERDICT: <LEAVE|ESCALATE|INTERVENE>, then up to two lines of detail.\n' \
         "$card" "$ID" "$(tail -5 "$TASKS/status.md" 2>/dev/null)" \
         "$(tail -10 "$TASKS/dead-ends.md" 2>/dev/null)" \
         "$(tail -5 "$SIDE/.vdgg-stuck-$ID" 2>/dev/null)")
-    out=""
-    if [ -n "$cmd" ]; then
-        out=$(printf '%s\n' "$prompt" | sh -c "$cmd" 2>/dev/null | head -c 4000)
-    elif command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
-        out=$(jq -n --arg m "$model" --arg p "$prompt" '{model:$m,messages:[{role:"user",content:$p}]}' \
-            | curl -s --max-time 120 -X POST "$base/chat/completions" -H 'Content-Type: application/json' -d @- 2>/dev/null \
-            | jq -r '.choices[0].message.content // empty' 2>/dev/null | head -c 4000)
-    fi
+    out=$(vdgg_lm_consult_ai "$prompt")
     if [ -n "$out" ]; then
         {
             printf '%s consult id=%s\n' "$ts" "$ID"
@@ -720,21 +752,8 @@ vdgg_lm_cmd_mine() {
         "$ID" "$(grep -h '^Result: FAIL\|all_passed=0' "$dir"/*/review/acceptance-*.md 2>/dev/null | tail -10)" \
         "$(find "$dir" -maxdepth 2 -name 'dead-ends.md' ! -path "*/$ID/*" -exec sh -c 'printf "[%s] " "$1"; tail -5 "$1"' _ {} \; 2>/dev/null | tail -10)")
     mkdir -p "$dir/improvements"
-    local cmd base model prompt
-    cmd=$(vdgg_lm_cfg_raw WATCH_LLM_CMD)
-    base=$(vdgg_lm_cfg_raw WATCH_API_BASE)
-    model=$(vdgg_lm_cfg_raw WATCH_MODEL)
-    out=""
-    if [ -n "$cmd" ] || { [ -n "$base" ] && [ -n "$model" ]; }; then
-        prompt=$(printf 'You are the VDGG advisor. From this friction digest of coding-agent sessions, extract at most 3 reusable lesson candidates for the VDGG workflow itself (not project-specific notes). Each lesson: one imperative line, then one line of evidence. Format: LESSON: <line>\nEVIDENCE: <line>\n\nDigest:\n%s\n' "$digest")
-        if [ -n "$cmd" ]; then
-            out=$(printf '%s\n' "$prompt" | sh -c "$cmd" 2>/dev/null | head -c 4000)
-        elif command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
-            out=$(jq -n --arg m "$model" --arg p "$prompt" '{model:$m,messages:[{role:"user",content:$p}]}' \
-                | curl -s --max-time 120 -X POST "$base/chat/completions" -H 'Content-Type: application/json' -d @- 2>/dev/null \
-                | jq -r '.choices[0].message.content // empty' 2>/dev/null | head -c 4000)
-        fi
-    fi
+    prompt=$(printf 'You are the VDGG advisor. From this friction digest of coding-agent sessions, extract at most 3 reusable lesson candidates for the VDGG workflow itself (not project-specific notes). Each lesson: one imperative line, then one line of evidence. Format: LESSON: <line>\nEVIDENCE: <line>\n\nDigest:\n%s\n' "$digest")
+    out=$(vdgg_lm_consult_ai "$prompt")
     {
         printf '\n## Mining %s (session %s)\n\n' "$ts" "$ID"
         if [ -n "$out" ]; then

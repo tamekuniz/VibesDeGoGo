@@ -40,7 +40,7 @@ VDGG 内の審議は **MAGI**（`zmagi` / 旧 `magi`）を明示選択し、Step
 
 ## メトロノーム（監視・自動再開・採掘）
 
-- `watch-status` / `watch-tick` — 外部監視役が叩く。判定は決定論的（bash）: `ALIVE` / `IDLE`（`status.md` が `stopped | ` 始まり＝意図的停止、触らない）/ `SUSPECT` / `DEAD`。`SUSPECT`/`DEAD` 時のみ `.vdgg-target` の `WATCH_LLM_CMD` または `WATCH_API_BASE`+`WATCH_MODEL` で顧問 AI に相談し `watchlog.md` へ記録。
+- `watch-status` / `watch-tick` — 外部監視役が叩く。判定は決定論的（bash）: `ALIVE` / `IDLE`（`status.md` が `stopped | ` 始まり＝意図的停止、触らない）/ `SUSPECT` / `DEAD`。`SUSPECT`/`DEAD` 時のみ Formation の `watch:` 席（`WATCH_AI`、未指定なら `.vdgg-target` の `WATCH_LLM_CMD` または `WATCH_API_BASE`+`WATCH_MODEL`）で顧問 AI に相談し `watchlog.md` へ記録。
 - `WATCH_RESUME=on` — 顧問が `VERDICT: INTERVENE` を返すと `interventions.md` へ `## I-watch-<ts>` を追記し `WATCH_RESUME_CMD` を1回実行（重複抑制あり）。ALIVE 中の Step 3/4 では `gate-ahead` 助言のみ記録。
 - `mine` — dead-ends・watchlog・acceptance 失敗を `tasks/vdgg/improvements/lesson-candidates.md` へ集約（SKILL 昇格は人間判断）。
 
