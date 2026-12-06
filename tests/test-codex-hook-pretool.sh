@@ -38,7 +38,7 @@ write_state_with_allowlist() {
 run_hook() {
     local json="$1"
     set +e
-    printf '%s' "$json" | bash "$PRETOOL" >/tmp/vdgg-test-pretool.out 2>/tmp/vdgg-test-pretool.err
+    printf '%s' "$json" | bash "$PRETOOL" >"$TMPDIR_VDGG/vdgg-test-pretool.out" 2>"$TMPDIR_VDGG/vdgg-test-pretool.err"
     # zsh: $status is a read-only alias for $?, so assigning to it aborts the function.
     local rc=$?
     set -e

@@ -26,7 +26,7 @@ EOF
 run_hook() {
     local json="$1"
     set +e
-    printf '%s' "$json" | bash "$POSTTOOL" >/tmp/vdgg-test-posttool.out 2>/tmp/vdgg-test-posttool.err
+    printf '%s' "$json" | bash "$POSTTOOL" >"$TMPDIR_VDGG/vdgg-test-posttool.out" 2>"$TMPDIR_VDGG/vdgg-test-posttool.err"
     # zsh: $status is a read-only alias for $?, so assigning to it aborts the function.
     local rc=$?
     set -e

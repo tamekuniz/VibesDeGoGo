@@ -155,7 +155,7 @@ assert_eq "inline" "$RESOLVED_UNLISTED" "Codex defaults an unlisted seat to inli
 RESOLVED_6R=$(vdgg_formation_resolve STEP_6R_AI balanced)
 assert_eq "inline" "$RESOLVED_6R" "Codex defaults unlisted 6R to inline"
 
-vdgg_state_init --formation balanced >/tmp/vdgg-test-formation-init.out 2>/tmp/vdgg-test-formation-init.err
+vdgg_state_init --formation balanced >"$TMPDIR_VDGG/vdgg-test-formation-init.out" 2>"$TMPDIR_VDGG/vdgg-test-formation-init.err"
 IDF=$(vdgg_get_id)
 FORMATION_STORED=$(grep '^formation=' ".codex/.vdgg-state-${IDF}" | cut -d= -f2-)
 assert_eq "balanced" "$FORMATION_STORED" "Codex stores the selected formation in state"
