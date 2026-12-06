@@ -11,6 +11,14 @@ grouped by edition. Their histories are merged into this repository.
 
 ### Added
 
+- Keep-alive SSE relay (`relay/keepalive-relay.mjs`). A dependency-free
+  Node relay to sit between a coding-agent CLI (codex, claude, …) and a
+  local model server; it injects `: vdgg-keepalive` SSE comments during
+  upstream silence (only at SSE event boundaries) so long local-model
+  prefills no longer trip client idle timeouts. Payload bytes pass through
+  unchanged (dialect-agnostic).
+  Tests: `tests/relay/keepalive.test.mjs`, `tests/test-keepalive-relay.sh`.
+
 - VDGG host skill (`skills/vdgg/`, the primary entry; formerly `skills/vdgg-lmstudio/`):
   a thin wrapper that runs the LM Studio edition lineage (its SKILL.md and the
   `vdgg-loop.sh` gates) from a Claude Code / ClaudeQwen / Antigravity / pi (Qwen) /
