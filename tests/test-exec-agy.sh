@@ -15,6 +15,14 @@ T=$(cd "$T" && pwd -P)
 mkdir -p "$T/bin" "$T/repo/src" "$T/repo/tasks/vdgg/s1"
 cat > "$T/bin/agy" <<'EOF'
 #!/bin/sh
+if [ -n "${FAKE_EDIT_LOG:-}" ]; then
+  {
+    printf 'bypass=%s\n' "${VDGG_HOOK_BYPASS:-}"
+    for a in "$@"; do printf '[%s]\n' "$a"; done
+  } > "$FAKE_EDIT_LOG"
+  exit 0
+fi
+printf 'bypass=%s\n' "${VDGG_HOOK_BYPASS:-}"
 for a in "$@"; do printf '[%s]\n' "$a"; done
 printf 'cwd=%s\n' "$(pwd)"
 [ -f src/a.txt ] && echo saw-tracked
@@ -52,7 +60,10 @@ out=$(cat tasks/vdgg/s1/out.md)
 assert_contains "$out" "[accept-edits]" "agy runs in accept-edits mode"
 assert_contains "$out" "[gemini-4-neon-high]" "the model reaches agy"
 assert_contains "$out" "[low]" "the effort reaches agy"
-assert_contains "$out" "[--print=-starts with a dash" "the prompt is attached to --print="
+assert_contains "$out" "bypass=1" "artifact seat passes VDGG_HOOK_BYPASS=1 to agy"
+assert_contains "$out" "[--print=[VDGG Executor Note:" "the prompt is attached to --print= with the executor note"
+assert_contains "$out" "where shell execution is disabled" "the prompt warns agy that shell execution is disabled"
+assert_contains "$out" "-starts with a dash" "the original prompt content reaches agy"
 assert_contains "$out" "/vdgg-agy." "agy runs in a temporary copy"
 case "$out" in *"write to $T/repo/"*) fail "absolute repository paths in the prompt point at the copy" ;; esac
 assert_contains "$out" "saw-tracked" "the copy holds tracked files"
@@ -77,6 +88,15 @@ rm -f tasks/vdgg/s1/out.md
 assert_eq "" "$(cat "$T/err")" "relative paths with .. are normalized before tar sees them"
 assert_contains "$(cat tasks/vdgg/s1/out.md)" "saw-input-dir" "a subdirectory caller still gets the input directory"
 assert_contains "$(cat tasks/vdgg/s1/out.md)" "saw-tracked" "a subdirectory caller still runs agy at the copy root"
+
+# Editing seat (no VDGG_EXECUTOR_OUTPUT): still sets VDGG_HOOK_BYPASS=1 and prepends the note.
+PATH="$T/bin:$PATH" VDGG_EXECUTOR_INPUT=tasks/vdgg/s1/input.md \
+    VDGG_EXECUTOR_OUTPUT= FAKE_EDIT_LOG="$T/edit.log" "$W"
+assert_exit_code 0 "$?" "editing seat succeeds"
+edit_out=$(cat "$T/edit.log")
+assert_contains "$edit_out" "bypass=1" "editing seat passes VDGG_HOOK_BYPASS=1 to agy"
+assert_contains "$edit_out" "where shell execution is disabled" "editing seat warns agy that shell execution is disabled"
+assert_contains "$edit_out" "-starts with a dash" "editing seat passes the original prompt"
 
 PATH="$T/bin:$PATH" VDGG_EXECUTOR_INPUT=/nonexistent VDGG_EXECUTOR_OUTPUT=x "$W" 2>/dev/null
 assert_exit_code 64 "$?" "a missing input fails with 64"
