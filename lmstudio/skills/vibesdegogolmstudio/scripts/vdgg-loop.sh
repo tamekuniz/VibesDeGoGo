@@ -19,6 +19,7 @@
 #   bash vdgg-loop.sh watch-status             # pulse card (no logging)
 #   bash vdgg-loop.sh watch-tick               # pulse + watchlog + watchdog-AI consult
 #   bash vdgg-loop.sh status                   # one-screen session overview
+#   bash vdgg-loop.sh followups [collect|list] # collect/list pending follow-ups -> tasks/vdgg/followups.md
 #   bash vdgg-loop.sh mine                     # lesson mining -> improvements/lesson-candidates.md
 #
 # Auto-resume (opt-in): with WATCH_RESUME=on, an INTERVENE verdict from the
@@ -746,6 +747,51 @@ vdgg_lm_cmd_mine() {
     return 0
 }
 
+# --- followups (Step 9 sweep) --------------------------------------------------
+
+# Collects bullet/numbered items from tasks/vdgg/*/followup*.md into
+# tasks/vdgg/followups.md as deduplicated `- [ ] [<session>] <item>` entries,
+# then prints the pending count and list. Works with or without an active session.
+vdgg_lm_cmd_followups() {
+    local mode="${1:-collect}"
+    local dir="$ROOT/tasks/vdgg"
+    local out="$dir/followups.md"
+    local added=0 pending=0 f sid line item entry
+
+    if [ "$mode" != "list" ]; then
+        mkdir -p "$dir"
+        if [ ! -f "$out" ]; then
+            printf '# VDGG Follow-ups\n\n' > "$out"
+        fi
+        while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            [ "$f" = "$out" ] && continue
+            sid=$(basename "$(dirname "$f")")
+            while IFS= read -r line; do
+                item=""
+                if printf '%s\n' "$line" | grep -qE '^[[:space:]]*([0-9]+[.)]|[-*])[[:space:]]+'; then
+                    item=$(printf '%s\n' "$line" | sed -E 's/^[[:space:]]*([0-9]+[.)]|[-*])[[:space:]]+//; s/[[:space:]]+$//')
+                fi
+                [ -n "$item" ] || continue
+                entry="[${sid}] ${item}"
+                if ! grep -qF -- "$entry" "$out" 2>/dev/null; then
+                    printf -- '- [ ] %s\n' "$entry" >> "$out"
+                    added=$((added + 1))
+                fi
+            done < "$f"
+        done < <(find "$dir" -mindepth 2 -maxdepth 2 -type f -name 'followup*.md' 2>/dev/null | sort)
+    fi
+
+    if [ -f "$out" ]; then
+        pending=$(grep -c '^- \[ \] ' "$out" 2>/dev/null || true)
+    fi
+    printf 'vdgg-loop: followups (added=%d, pending=%d, file=tasks/vdgg/followups.md)\n' "$added" "$pending"
+    if [ "$pending" -gt 0 ] && [ -f "$out" ]; then
+        grep '^- \[ \] ' "$out"
+    fi
+    return 0
+}
+
 # --- commands ------------------------------------------------------------------
 
 vdgg_lm_beat() {
@@ -801,6 +847,7 @@ case "$cmd" in
     watch-status)    vdgg_lm_cmd_watch_status ;;
     watch-tick)      vdgg_lm_cmd_watch_tick ;;
     status)          vdgg_lm_cmd_status ;;
+    followups)       vdgg_lm_cmd_followups "${1:-collect}" ;;
     mine)            vdgg_lm_cmd_mine ;;
     help|*)
         awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"

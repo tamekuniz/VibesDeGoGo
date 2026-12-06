@@ -608,7 +608,8 @@ BADPHASE_RC=$?
 assert_exit_code 1 "$BADPHASE_RC" "Codex vdgg_state_write rejects invalid phase"
 assert_contains "$(cat /tmp/vdgg-test-codex-badphase.err)" "declare|requirements|investigating" "Codex invalid phase message lists valid phases"
 
-# step=9 (commit) -> loop 6 implementing rework transition is allowed.
+# step=8 (progress) -> step=9 (followup) -> step=5 (task-selected) and
+# step=10 (commit) -> loop 6 implementing rework transition are allowed.
 vdgg_state_advance 2 requirements >/dev/null 2>&1
 vdgg_state_advance 3 investigating >/dev/null 2>&1
 vdgg_state_advance 4 planning >/dev/null 2>&1
@@ -617,16 +618,25 @@ vdgg_state_advance 6 implementing >/dev/null 2>&1
 vdgg_state_advance 7 testing >/dev/null 2>&1
 vdgg_state_advance 7 verified >/dev/null 2>&1
 vdgg_state_advance 8 progress >/dev/null 2>&1
-vdgg_state_advance 9 commit >/dev/null 2>&1
-vdgg_state_loop 6 implementing >/tmp/vdgg-test-codex-9to6.out 2>/tmp/vdgg-test-codex-9to6.err
+vdgg_state_advance 9 followup >/dev/null 2>&1
+assert_eq "followup" "$(grep '^phase=' ".codex/.vdgg-state-${IDG}" | cut -d= -f2)" "Codex step 9 lands at phase followup"
+vdgg_state_advance 5 task-selected >/dev/null 2>&1
+assert_eq "5" "$(grep '^step=' ".codex/.vdgg-state-${IDG}" | cut -d= -f2)" "Codex 9->5 followup sweep lands at step 5"
+vdgg_state_advance 6 implementing >/dev/null 2>&1
+vdgg_state_advance 7 testing >/dev/null 2>&1
+vdgg_state_advance 7 verified >/dev/null 2>&1
+vdgg_state_advance 8 progress >/dev/null 2>&1
+vdgg_state_advance 9 followup >/dev/null 2>&1
+vdgg_state_advance 10 commit >/dev/null 2>&1
+vdgg_state_loop 6 implementing >/tmp/vdgg-test-codex-10to6.out 2>/tmp/vdgg-test-codex-10to6.err
 REWORK_RC=$?
-assert_exit_code 0 "$REWORK_RC" "Codex allows rework loop from step 9 (commit) to step 6 (implementing)"
+assert_exit_code 0 "$REWORK_RC" "Codex allows rework loop from step 10 (commit) to step 6 (implementing)"
 REWORK_STEP=$(grep '^step=' ".codex/.vdgg-state-${IDG}" | cut -d= -f2)
 REWORK_PHASE=$(grep '^phase=' ".codex/.vdgg-state-${IDG}" | cut -d= -f2)
 REWORK_LOOP=$(grep '^loop_count=' ".codex/.vdgg-state-${IDG}" | cut -d= -f2)
-assert_eq "6" "$REWORK_STEP" "Codex 9->6 rework lands at step 6"
-assert_eq "implementing" "$REWORK_PHASE" "Codex 9->6 rework lands at phase implementing"
-assert_eq "1" "$REWORK_LOOP" "Codex 9->6 rework increments loop_count"
+assert_eq "6" "$REWORK_STEP" "Codex 10->6 rework lands at step 6"
+assert_eq "implementing" "$REWORK_PHASE" "Codex 10->6 rework lands at phase implementing"
+assert_eq "1" "$REWORK_LOOP" "Codex 10->6 rework increments loop_count"
 
 vdgg_state_clear >/dev/null 2>&1
 rm -f .gitignore

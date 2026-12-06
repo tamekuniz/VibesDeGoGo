@@ -109,7 +109,8 @@ set -e
 assert_exit_code 1 "$STATUS" "unknown phase is rejected by vdgg_state_write"
 assert_contains "$(cat /tmp/vdgg-test-state-badphase.err)" "declare|requirements|investigating" "invalid phase message lists valid phases"
 
-# step=9 (commit) -> loop 6 implementing rework transition is allowed.
+# step=8 (progress) -> step=9 (followup) -> step=5 (task-selected) and
+# step=10 (commit) -> loop 6 implementing rework transition are allowed.
 vdgg_state_advance 2 requirements >/dev/null 2>&1
 vdgg_state_advance 3 investigating >/dev/null 2>&1
 vdgg_state_advance 4 planning >/dev/null 2>&1
@@ -118,14 +119,23 @@ vdgg_state_advance 6 implementing >/dev/null 2>&1
 vdgg_state_advance 7 testing >/dev/null 2>&1
 vdgg_state_advance 7 verified >/dev/null 2>&1
 vdgg_state_advance 8 progress >/dev/null 2>&1
-vdgg_state_advance 9 commit >/dev/null 2>&1
+vdgg_state_advance 9 followup >/dev/null 2>&1
+assert_eq "followup" "$(grep '^phase=' ".claude/.vdgg-state-${ID2}" | cut -d= -f2)" "step 9 lands at phase followup"
+vdgg_state_advance 5 task-selected >/dev/null 2>&1
+assert_eq "5" "$(grep '^step=' ".claude/.vdgg-state-${ID2}" | cut -d= -f2)" "9->5 followup sweep lands at step 5"
+vdgg_state_advance 6 implementing >/dev/null 2>&1
+vdgg_state_advance 7 testing >/dev/null 2>&1
+vdgg_state_advance 7 verified >/dev/null 2>&1
+vdgg_state_advance 8 progress >/dev/null 2>&1
+vdgg_state_advance 9 followup >/dev/null 2>&1
+vdgg_state_advance 10 commit >/dev/null 2>&1
 set +e
-vdgg_state_loop 6 implementing >/tmp/vdgg-test-state-9to6.out 2>/tmp/vdgg-test-state-9to6.err
+vdgg_state_loop 6 implementing >/tmp/vdgg-test-state-10to6.out 2>/tmp/vdgg-test-state-10to6.err
 REWORK_RC=$?
 set -e
-assert_exit_code 0 "$REWORK_RC" "rework loop from step 9 (commit) to step 6 (implementing) is allowed"
-assert_eq "6" "$(grep '^step=' ".claude/.vdgg-state-${ID2}" | cut -d= -f2)" "9->6 rework lands at step 6"
-assert_eq "implementing" "$(grep '^phase=' ".claude/.vdgg-state-${ID2}" | cut -d= -f2)" "9->6 rework lands at phase implementing"
+assert_exit_code 0 "$REWORK_RC" "rework loop from step 10 (commit) to step 6 (implementing) is allowed"
+assert_eq "6" "$(grep '^step=' ".claude/.vdgg-state-${ID2}" | cut -d= -f2)" "10->6 rework lands at step 6"
+assert_eq "implementing" "$(grep '^phase=' ".claude/.vdgg-state-${ID2}" | cut -d= -f2)" "10->6 rework lands at phase implementing"
 
 vdgg_state_clear >/dev/null 2>&1
 

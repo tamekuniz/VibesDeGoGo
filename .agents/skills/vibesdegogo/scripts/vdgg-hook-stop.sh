@@ -52,6 +52,6 @@ done < "$STATE_FILE"
 cat <<EOF
 {
   "decision": "block",
-  "reason": "VibesDeGoGo! for Codex [${VDGG_ID}] is still active at step=${STEP}, phase=${PHASE}. Continue the workflow, clear state after Step 9, or output [Intentional Stop] with the reason. Waiting on a background subagent/task to finish is a legitimate reason to stop — say so with [Intentional Stop]."
+  "reason": "VibesDeGoGo! for Codex [${VDGG_ID}] is still active at step=${STEP}, phase=${PHASE}. Continue the workflow, clear state after Step 10, or output [Intentional Stop] with the reason. Waiting on a background subagent/task to finish is a legitimate reason to stop — say so with [Intentional Stop]."
 }
 EOF

@@ -494,13 +494,18 @@ case "$PHASE" in
         || block "Update progress.md before returning to implementing."
     fi
     ;;
-  verified|progress|commit)
+  verified|progress|followup|commit)
     if [ "$TOOL_NAME" = "apply_patch" ] || [ "$TOOL_NAME" = "Edit" ] || [ "$TOOL_NAME" = "Write" ]; then
       while IFS= read -r file_path; do
         [ -n "$file_path" ] || continue
         path_is_tasks_file "$file_path" && continue
+        if [ "$PHASE" != "verified" ]; then
+          norm_fp="${file_path#./}"
+          norm_fp="${norm_fp#"$CWD"/}"
+          [ "$norm_fp" = "tasks/vdgg/followups.md" ] && continue
+        fi
         # No code edits after verification; configured version files may change
-        # only during progress/commit, never in verified.
+        # only during progress/followup/commit, never in verified.
         if [ "$PHASE" != "verified" ] && [ -f "$CWD/.vdgg-target" ]; then
           if grep -E '^VERSION_FILE_[0-9]+_PATH=' "$CWD/.vdgg-target" | sed -E 's/^[^=]*=//' | sed -E 's/^"(.*)"$/\1/' | sed -E "s/^'(.*)'\$/\\1/" | grep -qx "$file_path"; then
             continue

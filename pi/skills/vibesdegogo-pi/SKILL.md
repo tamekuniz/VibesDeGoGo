@@ -1,6 +1,6 @@
 ---
 name: vibesdegogo-pi
-description: pi上のQwenでVibesDeGoGoのStep 0–9とqwenmagiを実行する。実装・修正・検証タスク用。
+description: pi上のQwenでVibesDeGoGoのStep 0–10とqwenmagiを実行する。実装・修正・検証タスク用。
 ---
 
 # VibesDeGoGo! for pi

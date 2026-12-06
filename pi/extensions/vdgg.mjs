@@ -172,7 +172,7 @@ export default function vdgg(pi) {
       }
       const input = eventFor(event, root), state = stateFor(root);
       let seal;
-      if (state && ['planning', 'task-selected', 'progress'].includes(state.phase) && event.toolName === 'bash' && isPlanningTransition(input.tool_input.command) && planningEnabled(root, state)) {
+      if (state && ['planning', 'task-selected', 'progress', 'followup'].includes(state.phase) && event.toolName === 'bash' && isPlanningTransition(input.tool_input.command) && planningEnabled(root, state)) {
         if (!purePlanningTransition(input.tool_input.command, skill)) throw new Error('Step4: keep artifact writes/status commands separate from trusted source and selection helpers');
         if (state.phase === 'planning') {
           const plan = planningStatus(root, state, skill);
