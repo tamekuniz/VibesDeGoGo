@@ -45,6 +45,18 @@ done < "$STATE_FILE"
 MSG="VDGG active: id=${VDGG_ID} step=${STEP} phase=${PHASE} loop=${LOOP_COUNT:-0}"
 [ -n "$CURRENT_TASK" ] && MSG="${MSG} task=${CURRENT_TASK}"
 [ -n "$FORMATION" ] && MSG="${MSG} formation=${FORMATION}"
+_COMP_MIN="${VDGG_COMPACTION_MIN_LOOP:-3}"
+if [ -f "$ROOT/.vdgg-target" ]; then
+  _TMIN=$(grep -m1 '^VDGG_COMPACTION_MIN_LOOP=' "$ROOT/.vdgg-target" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' || true)
+  [ -n "$_TMIN" ] && _COMP_MIN="$_TMIN"
+fi
+if [ "${LOOP_COUNT:-0}" -ge "$_COMP_MIN" ] 2>/dev/null; then
+  _ACK_LOOP=0
+  [ -f "$ROOT/.codex/.vdgg-compacted-${VDGG_ID}" ] && _ACK_LOOP=$(sed -n 's/^loop=//p' "$ROOT/.codex/.vdgg-compacted-${VDGG_ID}" 2>/dev/null | head -n1)
+  if [ "${_ACK_LOOP:-0}" -lt "${LOOP_COUNT:-0}" ] 2>/dev/null; then
+    MSG="${MSG} | REFRESH NEEDED: write compaction.md -> [Intentional Stop] -> /compact"
+  fi
+fi
 MSG="${MSG} | source \"${CODEX_SKILL_DIR}/scripts/vdgg-state.sh\" | literal step/phase | [Intentional Stop] to pause"
 
 jq -nc --arg msg "$MSG" '{injectSteps: [{systemMessage: {systemMessage: $msg}}]}'

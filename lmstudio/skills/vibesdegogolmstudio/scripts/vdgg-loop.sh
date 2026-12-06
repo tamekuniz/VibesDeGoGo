@@ -20,6 +20,7 @@
 #   bash vdgg-loop.sh watch-tick               # pulse + watchlog + watchdog-AI consult
 #   bash vdgg-loop.sh status                   # one-screen session overview
 #   bash vdgg-loop.sh followups [collect|list] # collect/list pending follow-ups -> tasks/vdgg/followups.md
+#   bash vdgg-loop.sh compaction [check|ack]   # context refresh directive/ack (compaction.md -> /compact)
 #   bash vdgg-loop.sh mine                     # lesson mining -> improvements/lesson-candidates.md
 #
 # Auto-resume (opt-in): with WATCH_RESUME=on, an INTERVENE verdict from the
@@ -811,6 +812,23 @@ vdgg_lm_cmd_followups() {
     return 0
 }
 
+vdgg_lm_cmd_compaction() {
+    local sub="${1:-check}"
+    local script_dir helper
+    script_dir=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
+    helper="$script_dir/../../../../core/vdgg-compaction.sh"
+    [ -f "$helper" ] || helper="$ROOT/core/vdgg-compaction.sh"
+    if [ ! -f "$helper" ]; then
+        echo "vdgg-loop: core/vdgg-compaction.sh not found" >&2
+        return 1
+    fi
+    if [ "$sub" = "ack" ]; then
+        bash "$helper" --ack "$ROOT"
+    else
+        bash "$helper" "$ROOT"
+    fi
+}
+
 # --- commands ------------------------------------------------------------------
 
 vdgg_lm_beat() {
@@ -878,6 +896,7 @@ case "$cmd" in
     watch-tick)      vdgg_lm_cmd_watch_tick ;;
     status)          vdgg_lm_cmd_status ;;
     followups)       vdgg_lm_cmd_followups "${1:-collect}" ;;
+    compaction)      vdgg_lm_cmd_compaction "${1:-check}" ;;
     mine)            vdgg_lm_cmd_mine ;;
     help|*)
         awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"

@@ -173,6 +173,7 @@ _vdgg_rm_session_sidecars() {
     _vdgg_rm_glob "${VDGG_STATE_DIR}" '.vdgg-simplify-sentinel-*'
     _vdgg_rm_glob "${VDGG_STATE_DIR}" '.vdgg-review-sentinel-*'
     _vdgg_rm_glob "${VDGG_STATE_DIR}" '.vdgg-audit-*'
+    _vdgg_rm_glob "${VDGG_STATE_DIR}" '.vdgg-compacted-*'
     _vdgg_rm_glob "${VDGG_STATE_DIR}" '.vdgg-task-*'
     _vdgg_rm_glob "${VDGG_STATE_DIR}" '.vdgg-friction-*'
     _vdgg_rm_glob "${VDGG_STATE_DIR}" '.vdgg-read-*'
