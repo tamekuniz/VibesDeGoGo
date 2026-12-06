@@ -27,10 +27,17 @@ while IFS= read -r cmd; do
     assert_file_exists "$ROOT/$rel" "hook script referenced by hooks.json exists"
 done < <(jq -r '.hooks[][].hooks[].command' "$ROOT/hooks/hooks.json")
 
-# plugin.json version matches SKILL.md version.
+# plugin.json, VERSION, edition manifests, and SKILL.md versions all match.
+REPO_VERSION=$(tr -d '[:space:]' < "$ROOT/VERSION")
+assert_ne "" "$REPO_VERSION" "VERSION file is non-empty"
 PLUGIN_VERSION=$(jq -r '.version' "$ROOT/.claude-plugin/plugin.json")
 SKILL_VERSION=$(grep '^version:' "$ROOT/skills/vibesdegogo/SKILL.md" | awk '{print $2}')
-assert_eq "$PLUGIN_VERSION" "$SKILL_VERSION" "plugin.json version matches SKILL.md"
+AGY_VERSION=$(jq -r '.version' "$ROOT/antigravity/plugin.json")
+LMS_VERSION=$(jq -r '.version' "$ROOT/lmstudio/plugin/package.json")
+assert_eq "$REPO_VERSION" "$PLUGIN_VERSION" ".claude-plugin/plugin.json matches VERSION"
+assert_eq "$REPO_VERSION" "$SKILL_VERSION" "SKILL.md version matches VERSION"
+assert_eq "$REPO_VERSION" "$AGY_VERSION" "antigravity/plugin.json matches VERSION"
+assert_eq "$REPO_VERSION" "$LMS_VERSION" "lmstudio/plugin/package.json matches VERSION"
 
 # hooks.json と setup.md が同じスクリプト集合を参照していること。
 HOOKS_SCRIPTS=$(jq -r '.hooks[][].hooks[].command' "$ROOT/hooks/hooks.json" \

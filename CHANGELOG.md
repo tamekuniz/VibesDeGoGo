@@ -9,7 +9,26 @@ grouped by edition. Their histories are merged into this repository.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-07
+
 ### Added
+
+- Step-specific external best-practice guides (`core/guides/02-requirements.md`
+  through `10-commit.md`, reorganized from pstack v0.15.51) with automatic
+  stderr output on `vdgg_state_advance` / `vdgg_state_loop` (`VDGG_GUIDES=off`
+  to opt out) and automatic `Attack the Premise` warning when `loop_count >= 2`.
+  Tests: `tests/test-step-guides.sh`.
+
+- Formation presets (`formations/formation-agy.conf`,
+  `formations/formation-cc.conf`) and Formation `watch:` seat (`WATCH_AI`) for
+  metronome/lesson-mining advisory calls.
+
+- Unified `VERSION` file (`1.0.0`) synced across `.claude-plugin/plugin.json`,
+  `antigravity/plugin.json`, `lmstudio/plugin/package.json`, and
+  `skills/vibesdegogo/SKILL.md`.
+
+- Step 0–10 workflow with dedicated Step 9 (`followup` sweep via
+  `vdgg-loop.sh followups`) and Step 10 (`commit`).
 
 - Context Refresh Compaction (`core/vdgg-compaction.sh`, `vdgg-loop.sh compaction [check|ack]`):
   when `loop_count` reaches `VDGG_COMPACTION_MIN_LOOP` (default 3), prompts

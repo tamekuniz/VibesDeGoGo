@@ -2,7 +2,7 @@
   "name": "vibesdegogo",
   "displayName": "VibesDeGoGo!",
   "description": "A state-and-hook workflow for Claude Code that keeps coding agents moving until done while stopping only before constraint violations.",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "author": {
     "name": "tmknzz"
   },
