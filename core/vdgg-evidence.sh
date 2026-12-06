@@ -835,16 +835,33 @@ _vdgg_ev_confession_enabled() {
 }
 
 _vdgg_ev_section() {
-    [ -f "$1" ] || return 0
-    VDGG_EV_HEAD="$2" awk '
-        /^## / {
-            h = substr($0, 4)
-            sub(/[ \t]+$/, "", h)
-            on = (h == ENVIRON["VDGG_EV_HEAD"])
-            next
-        }
-        on && NF { print }
-    ' "$1"
+    local f="$1" want="$2" line h on=0
+    [ -f "$f" ] || return 0
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            "## "*)
+                h="${line#\#\# }"
+                while [ -n "$h" ]; do
+                    case "$h" in
+                        *" "|*"	") h="${h%?}" ;;
+                        *) break ;;
+                    esac
+                done
+                if [ "$h" = "$want" ]; then
+                    on=1
+                else
+                    on=0
+                fi
+                ;;
+            *)
+                if [ "$on" -eq 1 ]; then
+                    case "$line" in
+                        *[!$' \t\r']*) printf '%s\n' "$line" ;;
+                    esac
+                fi
+                ;;
+        esac
+    done < "$f"
 }
 
 _vdgg_ev_says_none() {
@@ -855,15 +872,37 @@ _vdgg_ev_says_none() {
 }
 
 _vdgg_ev_count_rows() {
-    printf '%s\n' "$1" | grep -cE "^- \\[$2\\]" || true
+    local body="$1" tag="$2" line n=0
+    [ -n "$body" ] || { printf '0\n'; return 0; }
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            "- [${tag}]"*) n=$((n + 1)) ;;
+        esac
+    done <<EOF
+$body
+EOF
+    printf '%s\n' "$n"
 }
 
 _vdgg_ev_count_items() {
-    if _vdgg_ev_says_none "$1"; then
+    local body="$1" line n=0
+    if [ -z "$body" ] || _vdgg_ev_says_none "$body"; then
         printf '0\n'
         return 0
     fi
-    printf '%s\n' "$1" | grep -cE '^([-*]|[0-9]+[.)]|###)[[:space:]]+' || true
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            "- "*|"* "*|"### "*) n=$((n + 1)) ;;
+            [0-9]*)
+                if printf '%s\n' "$line" | LC_ALL=C grep -qE '^[0-9]+[.)][[:space:]]+'; then
+                    n=$((n + 1))
+                fi
+                ;;
+        esac
+    done <<EOF
+$body
+EOF
+    printf '%s\n' "$n"
 }
 
 _vdgg_ev_check_confession() {
