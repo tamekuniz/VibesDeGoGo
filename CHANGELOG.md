@@ -11,6 +11,13 @@ grouped by edition. Their histories are merged into this repository.
 
 ### Added
 
+- Content Guard (`core/vdgg-guard.sh`): single-process `awk` content scanner
+  shared across all editions via `core/vdgg-evidence.sh`. Scans patch added
+  lines during `vdgg_patch_apply` (warn by default) and Bash commands in
+  PreToolUse hooks when `VDGG_GUARD=block` (blocking `high`/`medium` findings
+  while keeping `low` findings non-blocking). Supports `GUARD_ALLOW_HOSTS`
+  with exact/subdomain matching. Tests: `tests/test-guard.sh`.
+
 - Keep-alive SSE relay (`relay/keepalive-relay.mjs`). A dependency-free
   Node relay to sit between a coding-agent CLI (codex, claude, …) and a
   local model server; it injects `: vdgg-keepalive` SSE comments during
