@@ -1106,6 +1106,46 @@ EOF
     echo "vdgg-state: -> step=$new_step, phase=$new_phase, loop=$new_loop_count (id=$id)" >&2
 }
 
+# Print the step-specific best-practice guide from core/guides/ to stderr on
+# phase entry. Opt out via VDGG_GUIDES=off. Never fails a state transition.
+_vdgg_guide_show() {
+    local phase="$1"
+    local loop_count="${2:-0}"
+
+    case "${VDGG_GUIDES:-on}" in
+        off|OFF|0|false|FALSE) return 0 ;;
+    esac
+    case "$loop_count" in
+        ''|*[!0-9]*) loop_count=0 ;;
+    esac
+
+    local guide_name=""
+    case "$phase" in
+        declare|requirements) guide_name="02-requirements.md" ;;
+        investigating)        guide_name="03-investigating.md" ;;
+        planning)             guide_name="04-planning.md" ;;
+        task-selected)        guide_name="05-task-selected.md" ;;
+        implementing)         guide_name="06-implementing.md" ;;
+        reflection)           guide_name="06r-reflection.md" ;;
+        testing)              guide_name="07-testing.md" ;;
+        progress)             guide_name="08-progress.md" ;;
+        followup)             guide_name="09-followup.md" ;;
+        commit)               guide_name="10-commit.md" ;;
+        *)                    return 0 ;;
+    esac
+
+    local guides_dir="${VDGG_GUIDES_DIR:-${_VDGG_SCRIPT_DIR}/guides}"
+    local guide_file="${guides_dir}/${guide_name}"
+    [ -f "$guide_file" ] || return 0
+
+    if [ "$loop_count" -ge 2 ] && { [ "$phase" = "reflection" ] || [ "$phase" = "implementing" ]; }; then
+        printf '\n[VDGG Guide WARNING] loop=%s (>=2): 同じ失敗を繰り返しています。次の修正を書く前に「前提を1文で書き出して直接検証」してください (Attack the Premise)。\n' "$loop_count" >&2
+    fi
+    printf '\n--- [VDGG Step Guide: %s] ---\n' "$phase" >&2
+    cat "$guide_file" >&2 || true
+    printf '\n--- [/VDGG Step Guide] ---\n' >&2
+}
+
 vdgg_state_advance() {
     local next_step="$1"
     local next_phase="$2"
@@ -1133,7 +1173,8 @@ vdgg_state_advance() {
     # and clear the previous task's allowlist/baseline so vdgg_task_begin is
     # required again before any new-task edits.
     if [ "$current_step" -eq 8 ] && [ "$next_step" -eq 5 ]; then
-        vdgg_state_write "$next_step" "$next_phase" 0 "$current_task" - -
+        vdgg_state_write "$next_step" "$next_phase" 0 "$current_task" - - || return
+        _vdgg_guide_show "$next_phase" 0
         return
     fi
 
@@ -1145,6 +1186,7 @@ vdgg_state_advance() {
     if [ "$next_phase" = "reflection" ] && [ "${VDGG_EDITION:-claude}" = "claude" ]; then
         _vdgg_friction_show_current_task
     fi
+    _vdgg_guide_show "$next_phase" "$current_loop"
 }
 
 vdgg_state_loop() {
@@ -1190,7 +1232,8 @@ vdgg_state_loop() {
             2>/dev/null >> "$(_vdgg_friction_file_for_id "$vdgg_id")" || true
     fi
 
-    vdgg_state_write "$loop_step" "$loop_phase" "$new_loop" "$current_task"
+    vdgg_state_write "$loop_step" "$loop_phase" "$new_loop" "$current_task" || return
+    _vdgg_guide_show "$loop_phase" "$new_loop"
 }
 
 # Begin one task: record its title, an allowlist of files it may change, and a
