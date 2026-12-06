@@ -327,4 +327,31 @@ assert_exit_code 0 "$STATUS" "advance 10 commit ok"
 STATUS=$(run_loop2 loop 6 implementing)
 assert_exit_code 0 "$STATUS" "loop 6 implementing from step 10 (commit) succeeds"
 
+# --- Formation `watch:` seat (WATCH_AI) drives watch-tick consult -------------
+CFG_WATCH="$BOX2/.vdgg-cfg-watch"
+mkdir -p "$CFG_WATCH/formations" "$CFG_WATCH/executors"
+cat > "$CFG_WATCH/executors/fake-watch.sh" <<'EOF'
+#!/usr/bin/env bash
+printf 'VERDICT: LEAVE\nFormation watch seat responded.\n' > "$VDGG_EXECUTOR_OUTPUT"
+EOF
+chmod +x "$CFG_WATCH/executors/fake-watch.sh"
+printf 'COMMAND=%s\n' "$CFG_WATCH/executors/fake-watch.sh" > "$CFG_WATCH/executors/fakewatch.conf"
+cat > "$CFG_WATCH/formations/watch-test.conf" <<'EOF'
+watch: fakewatch
+EOF
+grep -v '^formation=' "$BOX2/.codex/.vdgg-state-$ID2" > "$BOX2/.codex/.vdgg-state-$ID2.tmp"
+printf 'formation=watch-test\n' >> "$BOX2/.codex/.vdgg-state-$ID2.tmp"
+mv "$BOX2/.codex/.vdgg-state-$ID2.tmp" "$BOX2/.codex/.vdgg-state-$ID2"
+touch -t 202001010000 "$BOX2/.codex/.vdgg-beat-$ID2"
+set +e
+(
+    cd "$BOX2" || exit 1
+    VDGG_CONFIG_DIR="$CFG_WATCH" VDGG_CWD="$BOX2" VDGG_CODEX_SKILL_DIR="$ROOT/.agents/skills/vibesdegogo" \
+        bash "$L" watch-tick >/tmp/vdgg-loop-watch.out 2>/tmp/vdgg-loop-watch.err
+)
+WRC=$?
+set -e
+assert_exit_code 0 "$WRC" "watch-tick with Formation watch: seat succeeds"
+assert_contains "$(cat "$BOX2/tasks/vdgg/$ID2/watchlog.md")" "Formation watch seat responded." "watch-tick consults Formation watch: seat"
+
 echo "lmstudio-loop: all checks passed"
