@@ -23,8 +23,12 @@ set -- --disable-slash-commands --mode accept-edits
 [ -n "$model" ] && set -- "$@" --model "$model"
 [ -n "$effort" ] && set -- "$@" --effort "$effort"
 
+_AGY_NOTE="[VDGG Executor Note: Running under agy --mode accept-edits where shell execution is disabled. Use file read/write tools only; do not rely on shell commands like git diff.]"
+
 if [ -z "$output" ]; then
-  agy "$@" --print="$(cat "$input")" >/dev/null
+  VDGG_HOOK_BYPASS=1 agy "$@" --print="${_AGY_NOTE}
+
+$(cat "$input")" >/dev/null
   exit
 fi
 
@@ -79,7 +83,9 @@ prompt=$(ROOT=$root COPY=$copy awk '{
   }
   print out $0
 }' "$input")
-(cd "$copy" && agy "$@" --print="$prompt") > "$output"
+(cd "$copy" && VDGG_HOOK_BYPASS=1 agy "$@" --print="${_AGY_NOTE}
+
+$prompt") > "$output"
 # A file agy wrote at the output path is the artifact; otherwise its reply is.
 # Only a regular, singly linked file inside the copy counts: a symlink or hard
 # link agy left there could pull any file the user can read into the artifact.

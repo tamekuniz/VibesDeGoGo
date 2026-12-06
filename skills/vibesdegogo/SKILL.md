@@ -1,7 +1,7 @@
 ---
 name: "VibesDeGoGo!"
 description: "A state-and-hook workflow for Claude Code that keeps coding agents moving until done while stopping only before constraint violations. VDGG Legacy — the hook-enforced original; triggered by \"VDGG Legacy\" or `/vibesdegogo`. Plain \"VDGG\" launches the `vdgg` wrapper skill instead."
-version: 1.0.1
+version: 1.0.2
 ---
 
 # VibesDeGoGo!

@@ -843,6 +843,28 @@ vdgg_lm_beat() {
     touch "$SIDE/.vdgg-beat-$ID" 2>/dev/null || true
 }
 
+# True (exit 0) when state has an active task `T<k>:` and todo.md declares a
+# higher-numbered task `## T<n>:` (n > k), so intermediate tasks are not
+# deadlocked by final acceptance criteria that depend on later tasks.
+vdgg_lm_has_remaining_tasks() {
+    local todo="$TASKS/todo.md" cur cur_num max_num=0 num line
+    [ -f "$todo" ] || return 1
+    cur=$(grep -m1 '^current_task=' "$STATE" 2>/dev/null | cut -d= -f2- || true)
+    case "$cur" in
+        T[0-9]*:*) cur_num=$(printf '%s' "$cur" | sed -E 's/^T([0-9]+):.*/\1/') ;;
+        *) return 1 ;;
+    esac
+    while IFS= read -r line; do
+        case "$line" in
+            '## T'[0-9]*:*)
+                num=$(printf '%s' "$line" | sed -E 's/^## T([0-9]+):.*/\1/')
+                [ "$num" -gt "$max_num" ] && max_num="$num"
+                ;;
+        esac
+    done < "$todo"
+    [ "$max_num" -gt "$cur_num" ]
+}
+
 vdgg_lm_cmd_advance() {
     local step="$1" phase="$2"
     need_session
@@ -855,6 +877,13 @@ vdgg_lm_cmd_advance() {
         vdgg_lm_plan_gate || exit 1
     fi
     if [ "$step" = "7" ] && [ "$phase" = "verified" ]; then
+        if vdgg_lm_has_remaining_tasks; then
+            echo "vdgg-loop: multi-task plan has remaining tasks; deferring full acceptance gate until final task / Step 9 followup" >&2
+        else
+            vdgg_lm_acceptance_gate || exit 1
+        fi
+    fi
+    if [ "$step" = "9" ] && [ "$phase" = "followup" ]; then
         vdgg_lm_acceptance_gate || exit 1
     fi
     core_state || exit 1

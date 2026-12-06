@@ -18,7 +18,7 @@ set -- exec --skip-git-repo-check --color never
 [ -n "$effort" ] && set -- "$@" -c "model_reasoning_effort=\"$effort\""
 
 if [ -n "$output" ]; then
-  codex "$@" -s read-only -o "$output" - < "$input" >/dev/null
+  VDGG_HOOK_BYPASS=1 codex "$@" -s read-only -o "$output" - < "$input" >/dev/null
 else
-  codex "$@" -s workspace-write - < "$input" >/dev/null
+  VDGG_HOOK_BYPASS=1 codex "$@" -s workspace-write - < "$input" >/dev/null
 fi

@@ -9,6 +9,30 @@ grouped by edition. Their histories are merged into this repository.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-07
+
+### Fixed
+
+- Added `VDGG_HOOK_BYPASS=1` to bundled `core/vdgg-exec-codex.sh` and
+  `core/vdgg-exec-agy.sh` so external review/audit seats are not hijacked by
+  host Stop hooks (`[Intentional Stop]`).
+- Prepended an explicit shell-disabled notice in `core/vdgg-exec-agy.sh` for
+  `agy --mode accept-edits` runs so delegates rely on file tools instead of
+  failing on shell commands.
+- Deferred full `vdgg_lm_acceptance_gate` on intermediate tasks in multi-task
+  plans (`todo.md` with remaining unreconciled `## T<n>:` tasks) and enforced it
+  on the final task and on `advance 9 followup`, preventing T1 deadlocks on
+  later-task acceptance criteria.
+- Recorded Claude Code `Read`/`Grep`/`Glob`/`LS` tool paths into
+  `.codex/.vdgg-read-{id}` during `investigating` when running `/vdgg`
+  (`.codex/` state) under Claude Code.
+
+### Changed
+
+- Updated `formations/formation-cc.conf` (Step 0/0G -> `primary`, Step 3 ->
+  `sonnet5 high`) and `formations/formation-agy.conf` (Step 3 ->
+  `agy gemini-4-neon-low`).
+
 ## [1.0.1] - 2026-12-07
 
 ### Changed
