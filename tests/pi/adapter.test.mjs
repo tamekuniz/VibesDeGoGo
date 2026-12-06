@@ -72,7 +72,7 @@ test('entry gate, early commit, unknown tool and missing hook stay closed', t =>
   assert.match(f.call('bash', { command: 'git commit -m early' }).result.reason, /Commit is blocked/);
   assert.equal(f.call('custom_write', {}).result.block, true);
   rmSync(join(f.root, '.codex/.vdgg-active'));
-  writeFileSync(join(f.root, '.vdgg-target'), 'VDGG_REQUIRED=on\n');
+  writeFileSync(join(f.root, 'vdgg.conf'), 'VDGG_REQUIRED=on\n');
   assert.equal(f.call('write', { path: 'source.txt', content: 'bad' }).result.block, true);
   process.env.VDGG_CODEX_SKILL_DIR = join(f.root, 'missing-skill');
   let gate;

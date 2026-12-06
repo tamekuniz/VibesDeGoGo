@@ -69,7 +69,7 @@ assert_eq "{}" "$OUT" "unarmed stop returns empty json"
 
 # --- 2. VDGG_REQUIRED=on entry gate ------------------------------------------
 
-printf 'VDGG_REQUIRED=on\n' > "$TMP_REPO/.vdgg-target"
+printf 'VDGG_REQUIRED=on\n' > "$TMP_REPO/vdgg.conf"
 
 OUT=$(run_pre "$(jq -nc --arg cwd "$TMP_REPO" '{cwd:$cwd, toolCall:{name:"edit_file", args:{Path:"app.txt"}}}')")
 assert_eq "deny" "$(printf '%s' "$OUT" | jq -r '.decision')" "VDGG_REQUIRED=on denies unarmed edit_file"
@@ -77,7 +77,7 @@ assert_eq "deny" "$(printf '%s' "$OUT" | jq -r '.decision')" "VDGG_REQUIRED=on d
 OUT=$(run_pre "$(jq -nc --arg cwd "$TMP_REPO" '{cwd:$cwd, toolCall:{name:"read_file", args:{Path:"app.txt"}}}')")
 assert_eq "allow" "$(printf '%s' "$OUT" | jq -r '.decision')" "VDGG_REQUIRED=on allows read_file"
 
-rm -f "$TMP_REPO/.vdgg-target"
+rm -f "$TMP_REPO/vdgg.conf"
 
 # --- 3. Armed session: PreInvocation & Step 3 read_file evidence -------------
 

@@ -131,10 +131,10 @@ write_state testing 7
 STATUS=$(run_hook '{"tool_name":"Bash","cwd":"'"$TMPDIR_VDGG"'","tool_input":{"command":"dd of=.codex/.vdgg-review-sentinel-test-id-0"}}')
 assert_exit_code 2 "$STATUS" "dd sentinel forgery is blocked"
 
-# P0-2: .vdgg-target is write-protected (agent cannot self-author REVIEW_COMMAND).
+# P0-2: vdgg.conf is write-protected (agent cannot self-author REVIEW_COMMAND).
 write_state implementing 6
-STATUS=$(run_hook '{"tool_name":"Bash","cwd":"'"$TMPDIR_VDGG"'","tool_input":{"command":"echo REVIEW_COMMAND=true > .vdgg-target"}}')
-assert_exit_code 2 "$STATUS" "bash write to .vdgg-target is blocked"
+STATUS=$(run_hook '{"tool_name":"Bash","cwd":"'"$TMPDIR_VDGG"'","tool_input":{"command":"echo REVIEW_COMMAND=true > vdgg.conf"}}')
+assert_exit_code 2 "$STATUS" "bash write to vdgg.conf is blocked"
 
 # Regression: a genuine sidecar read stays allowed.
 write_state investigating 3
@@ -224,7 +224,7 @@ assert_exit_code 2 "$STATUS" "jq missing + active session fails closed"
 # --- VDGG_REQUIRED entry gate: unarmed sessions in an opted-in repository ---
 
 ENTRY_DIR=$(mktemp -d)
-printf 'VDGG_REQUIRED=on\n' > "$ENTRY_DIR/.vdgg-target"
+printf 'VDGG_REQUIRED=on\n' > "$ENTRY_DIR/vdgg.conf"
 
 STATUS=$(run_hook '{"tool_name":"Edit","cwd":"'"$ENTRY_DIR"'","tool_input":{"file_path":"'"$ENTRY_DIR"'/functions/index.js"}}')
 assert_exit_code 2 "$STATUS" "entry gate: unarmed Edit is denied"
@@ -232,16 +232,16 @@ assert_exit_code 2 "$STATUS" "entry gate: unarmed Edit is denied"
 STATUS=$(run_hook '{"tool_name":"apply_patch","cwd":"'"$ENTRY_DIR"'","tool_input":{"command":"*** Add File: functions/index.js"}}')
 assert_exit_code 2 "$STATUS" "entry gate: unarmed apply_patch tool is denied"
 
-STATUS=$(run_hook '{"tool_name":"Write","cwd":"'"$ENTRY_DIR"'","tool_input":{"file_path":"'"$ENTRY_DIR"'/.vdgg-target"}}')
-assert_exit_code 2 "$STATUS" "entry gate: unarmed write to .vdgg-target is denied (no self-disable)"
+STATUS=$(run_hook '{"tool_name":"Write","cwd":"'"$ENTRY_DIR"'","tool_input":{"file_path":"'"$ENTRY_DIR"'/vdgg.conf"}}')
+assert_exit_code 2 "$STATUS" "entry gate: unarmed write to vdgg.conf is denied (no self-disable)"
 
 STATUS=$(run_hook '{"tool_name":"Bash","cwd":"'"$ENTRY_DIR"'","tool_input":{"command":"git commit -m x"}}')
 assert_exit_code 2 "$STATUS" "entry gate: unarmed git commit is denied"
 
-STATUS=$(run_hook '{"tool_name":"Bash","cwd":"'"$ENTRY_DIR"'","tool_input":{"command":"echo VDGG_REQUIRED=off > .vdgg-target"}}')
+STATUS=$(run_hook '{"tool_name":"Bash","cwd":"'"$ENTRY_DIR"'","tool_input":{"command":"echo VDGG_REQUIRED=off > vdgg.conf"}}')
 assert_exit_code 2 "$STATUS" "entry gate: unarmed redirect write is denied"
 
-STATUS=$(run_hook '{"tool_name":"Bash","cwd":"'"$ENTRY_DIR"'","tool_input":{"command":"sed -i.bak s/on/off/ .vdgg-target"}}')
+STATUS=$(run_hook '{"tool_name":"Bash","cwd":"'"$ENTRY_DIR"'","tool_input":{"command":"sed -i.bak s/on/off/ vdgg.conf"}}')
 assert_exit_code 2 "$STATUS" "entry gate: unarmed sed -i is denied"
 
 STATUS=$(run_hook '{"tool_name":"Bash","cwd":"'"$ENTRY_DIR"'","tool_input":{"command":"apply_patch <<PATCH_EOF"}}')
@@ -250,7 +250,7 @@ assert_exit_code 2 "$STATUS" "entry gate: unarmed shell-mediated apply_patch is 
 STATUS=$(run_hook '{"tool_name":"Read","cwd":"'"$ENTRY_DIR"'","tool_input":{"file_path":"'"$ENTRY_DIR"'/functions/index.js"}}')
 assert_exit_code 0 "$STATUS" "entry gate: unarmed Read passes"
 
-STATUS=$(run_hook '{"tool_name":"Bash","cwd":"'"$ENTRY_DIR"'","tool_input":{"command":"git status && grep -m1 ^VDGG_REQUIRED= .vdgg-target"}}')
+STATUS=$(run_hook '{"tool_name":"Bash","cwd":"'"$ENTRY_DIR"'","tool_input":{"command":"git status && grep -m1 ^VDGG_REQUIRED= vdgg.conf"}}')
 assert_exit_code 0 "$STATUS" "entry gate: unarmed read-only bash passes"
 
 STATUS=$(run_hook '{"tool_name":"Bash","cwd":"'"$ENTRY_DIR"'","tool_input":{"command":"grep -r pattern src 2>/dev/null"}}')
@@ -285,16 +285,16 @@ assert_exit_code 2 "$STATUS" "entry gate: armed session still phase-blocks imple
 rm -f "$ENTRY_DIR/.codex/.vdgg-active" "$ENTRY_DIR/.codex/.vdgg-state-entry-id"
 
 # Off / absent key: historical fail-open behavior is unchanged.
-printf 'VDGG_REQUIRED=off\n' > "$ENTRY_DIR/.vdgg-target"
+printf 'VDGG_REQUIRED=off\n' > "$ENTRY_DIR/vdgg.conf"
 STATUS=$(run_hook '{"tool_name":"Edit","cwd":"'"$ENTRY_DIR"'","tool_input":{"file_path":"'"$ENTRY_DIR"'/functions/index.js"}}')
 assert_exit_code 0 "$STATUS" "entry gate: VDGG_REQUIRED=off keeps fail-open"
 
-rm -f "$ENTRY_DIR/.vdgg-target"
+rm -f "$ENTRY_DIR/vdgg.conf"
 STATUS=$(run_hook '{"tool_name":"Edit","cwd":"'"$ENTRY_DIR"'","tool_input":{"file_path":"'"$ENTRY_DIR"'/functions/index.js"}}')
-assert_exit_code 0 "$STATUS" "entry gate: absent .vdgg-target keeps fail-open"
+assert_exit_code 0 "$STATUS" "entry gate: absent vdgg.conf keeps fail-open"
 
 # jq missing + VDGG_REQUIRED=on + unarmed: fail closed (tools cannot be classified).
-printf 'VDGG_REQUIRED=on\n' > "$ENTRY_DIR/.vdgg-target"
+printf 'VDGG_REQUIRED=on\n' > "$ENTRY_DIR/vdgg.conf"
 set +e
 printf '%s' '{"tool_name":"Bash","cwd":"'"$ENTRY_DIR"'","tool_input":{"command":"echo hi"}}' \
   | env PATH="$FAKEBIN" "$BASH_BIN" "$PRETOOL" >/dev/null 2>&1

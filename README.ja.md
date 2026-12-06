@@ -86,7 +86,7 @@ Formation名を指定すると、Step 1で次の形で固定されます。
 vdgg_state_init --formation local-balanced
 ```
 
-wrapperは`VDGG_EXECUTOR_FORMATION`、`VDGG_EXECUTOR_AI`、`VDGG_EXECUTOR_STEP`、`VDGG_EXECUTOR_INPUT`、`VDGG_EXECUTOR_OUTPUT`を受け取ります。外部AIが失敗した場合はstateを保持して停止し、`inline`へ黙って切り替えません。Formationを指定しなければ、従来の実行と`.vdgg-target` executor設定がそのまま動きます。
+wrapperは`VDGG_EXECUTOR_FORMATION`、`VDGG_EXECUTOR_AI`、`VDGG_EXECUTOR_STEP`、`VDGG_EXECUTOR_INPUT`、`VDGG_EXECUTOR_OUTPUT`を受け取ります。外部AIが失敗した場合はstateを保持して停止し、`inline`へ黙って切り替えません。Formationを指定しなければ、従来の実行と`vdgg.conf` executor設定がそのまま動きます。
 
 ## 構成
 
@@ -209,7 +209,7 @@ sudo dnf install jq           # Fedora / RHEL
 
 ## プロジェクト設定
 
-プロジェクトごとに、必要ならリポジトリルートに `.vdgg-target` を置きます。次を参照してください:
+プロジェクトごとに、必要ならリポジトリルートに `vdgg.conf` を置きます。次を参照してください:
 
 ```text
 skills/vibesdegogo/references/target_schema.md
@@ -240,7 +240,7 @@ AUTO_PUSH=false
 - `~/.codex/hooks.json` から `vdgg-hook-*.sh` を参照するフック4件（`PreToolUse` / `PostToolUse` / `Stop` / `UserPromptSubmit`）を除去する。
 - 各リポジトリ内のセッション生成物: `.codex/.vdgg-*` と `tasks/vdgg/` は削除して安全です。`.gitignore` に自動追記される `.codex/.vdgg-*` のブロックも不要なら消してかまいません。
 
-両エディション共通: `.vdgg-target` は残してください — これはあなたの設定ファイルで、VDGG が入れたものではありません。
+両エディション共通: `vdgg.conf` は残してください — これはあなたの設定ファイルで、VDGG が入れたものではありません。
 
 ## テスト
 

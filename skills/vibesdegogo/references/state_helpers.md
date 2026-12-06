@@ -108,7 +108,7 @@ accepts each phase only after its predecessor in the workflow (`testing` from
 
 `vdgg_review_run` is the review gate for passes done without the Claude Code
 `simplify` skill. It runs the review command — an explicit one, or
-`REVIEW_COMMAND` from `.vdgg-target` — and writes a per-loop review sentinel
+`REVIEW_COMMAND` from `vdgg.conf` — and writes a per-loop review sentinel
 under `.claude/.vdgg-review-sentinel-{id}-{loop}` with `modified=0` only when
 that command exits 0; it is the documented way to write that sentinel. The
 verified gate accepts either the

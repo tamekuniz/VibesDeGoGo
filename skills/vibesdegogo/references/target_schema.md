@@ -1,16 +1,16 @@
-# VibesDeGoGo! Reference: .vdgg-target Schema
+# VibesDeGoGo! Reference: vdgg.conf Schema
 
-`.vdgg-target` is an optional project-root file. It is a plain `KEY=VALUE` text file that tells Step 8 and Step 9 how to update versions, validate changes, and push work.
+`vdgg.conf` is a visible, human-edited `KEY=VALUE` configuration file in the project root (created on demand via `vdgg-loop.sh init-config`). Any unset key falls back to the user-wide default at `${VDGG_CONFIG_DIR:-$HOME/.config/vdgg}/default.conf` (except repository-local keys `VDGG_REQUIRED` and `VERSION_FILE_*`).
 
-It MUST NOT be `source`d. It is a repository-controlled file, so sourcing it (or otherwise evaluating its values as shell) would let an untrusted repository run arbitrary code. Read individual keys instead, e.g. `grep -m1 '^WORKFLOW=' .vdgg-target | sed -E 's/^[^=]*=//' | sed -E 's/^"(.*)"$/\1/' | sed -E "s/^'(.*)'\$/\\1/"`, and validate the value before use. The hooks already parse it this way.
+It MUST NOT be `source`d. It is a repository-controlled file, so sourcing it (or otherwise evaluating its values as shell) would let an untrusted repository run arbitrary code. Read individual keys instead, e.g. `grep -m1 '^WORKFLOW=' vdgg.conf | sed -E 's/^[^=]*=//' | sed -E 's/^"(.*)"$/\1/' | sed -E "s/^'(.*)'\$/\\1/"`, and validate the value before use. The hooks already parse it this way.
 
-`REVIEW_COMMAND` is executed via `bash -c`. Treat it as a trust boundary: only use this key when a human placed the file. Do not use this executable key from a `.vdgg-target` that shipped inside an untrusted cloned repository; if in doubt, show the value and get confirmation first. To keep the agent from self-authoring this key to forge a passing review, the PreToolUse hook blocks Edit/Write/Bash writes to `.vdgg-target` (reads stay allowed), the same way it protects the `.claude/.vdgg-*` sidecars.
+`REVIEW_COMMAND` is executed via `bash -c`. Treat it as a trust boundary: only use this key when a human placed the file. Do not use this executable key from a `vdgg.conf` that shipped inside an untrusted cloned repository; if in doubt, show the value and get confirmation first. To keep the agent from self-authoring this key to forge a passing review, the PreToolUse hook blocks Edit/Write/Bash writes to `vdgg.conf` (reads stay allowed), the same way it protects the `.claude/.vdgg-*` sidecars.
 
 ## Related environment variables
 
-`VDGG_FORMATION` is an environment variable (not a `.vdgg-target` key). When set, it names a Formation from `${VDGG_CONFIG_DIR:-$HOME/.config/vdgg}/formations/<name>.conf` that assigns an AI to every Step. Step 1 reads it and calls `vdgg_state_init --formation "$VDGG_FORMATION"`, which validates the Formation and all referenced executors before creating the state file; the name is persisted in the state file so later `vdgg_formation_resolve <STEP_KEY>` calls do not need to re-pass it. See `SKILL.md` "Step AI Formations" for the full protocol.
+`VDGG_FORMATION` is an environment variable (not a `vdgg.conf` key). When set, it names a Formation from `${VDGG_CONFIG_DIR:-$HOME/.config/vdgg}/formations/<name>.conf` that assigns an AI to every Step. Step 1 reads it and calls `vdgg_state_init --formation "$VDGG_FORMATION"`, which validates the Formation and all referenced executors before creating the state file; the name is persisted in the state file so later `vdgg_formation_resolve <STEP_KEY>` calls do not need to re-pass it. See `SKILL.md` "Step AI Formations" for the full protocol.
 
-`VDGG_AUTO_MERGE` is an environment variable (not a `.vdgg-target` key). When it is set to the literal value `on`, Step 9's `branch-pr` workflow does not stop for human merge approval: it waits for the PR's checks and merges it. Any other value, or the variable being unset, keeps the default behavior of creating the PR and stopping. Set it in the shell profile to apply it to every repository.
+`VDGG_AUTO_MERGE` is an environment variable (not a `vdgg.conf` key). When it is set to the literal value `on`, Step 9's `branch-pr` workflow does not stop for human merge approval: it waits for the PR's checks and merges it. Any other value, or the variable being unset, keeps the default behavior of creating the PR and stopping. Set it in the shell profile to apply it to every repository.
 
 ## Fields
 
@@ -42,16 +42,17 @@ AUTO_PUSH=false
 # Extra test command regex blocked during implementing phase.
 TEST_COMMAND_PATTERN="<extended regex>"
 
-# Step 0 Grill Me toggle. Grill Me is an optional question-driven interrogator
+# Step 0 Grill Me toggle. Grill Me is a question-driven interrogator
 # that walks the decision tree one branch at a time and runs before drafting
 # Goal / Constraints / Acceptance. See SKILL.md "Step 0 Helper: Grill Me".
-#   off  (default) — do not run Grill Me.
-#   on             — always run Grill Me at Step 0.
-#   auto           — run when the Consultation entry conditions hold
+#   on   (default) — run Grill Me at Step 0.
+#   auto           — run only when the Consultation entry conditions hold
 #                    (ambiguous goal, subjective work, high stakes,
 #                    multiple defensible directions).
-# Treated as off if the Grill Me skill is not installed.
-GRILLME=auto
+#   off            — do not run Grill Me.
+# Recognize either `grill-me` or `grilling`. If neither is installed while
+# on/auto, warn visibly instead of silently skipping, then continue with Consultation.
+GRILLME=on
 
 # Entry gate. Normally the hooks are fail-open while no VibesDeGoGo! session
 # is armed (no .claude/.vdgg-active), so unrelated repositories are never
@@ -59,7 +60,7 @@ GRILLME=auto
 # leniency: while unarmed, the PreToolUse hook denies Edit/Write/NotebookEdit,
 # unknown tools exposing a file path, and Bash segments that write files
 # (redirects to real paths, tee, rm/mv/cp/dd/install/truncate/touch/ln/patch/
-# mkfifo, sed/perl -i) or run `git commit` — including writes to .vdgg-target
+# mkfifo, sed/perl -i) or run `git commit` — including writes to vdgg.conf
 # itself, so the gate cannot be self-disabled. Read-only tools, builds, and
 # the arming command (vdgg_state_init) stay allowed. Without jq the hook
 # cannot classify tools, so it fails closed while this key is on.

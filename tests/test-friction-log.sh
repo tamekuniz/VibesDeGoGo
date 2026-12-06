@@ -126,7 +126,7 @@ assert_eq "1" "$(count deny)" "an allowed call leaves the log unchanged"
 
 # --- entry gate: refusals before a session is armed are not friction ---
 mkdir -p "$UNARMED/.claude"
-printf 'VDGG_REQUIRED=on\n' > "$UNARMED/.vdgg-target"
+printf 'VDGG_REQUIRED=on\n' > "$UNARMED/vdgg.conf"
 STATUS=$(run_pretool '{"tool_name":"Edit","cwd":"'"$UNARMED"'","tool_input":{"file_path":"'"$UNARMED"'/a.txt"}}')
 assert_exit_code 2 "$STATUS" "entry gate still refuses an unarmed edit"
 assert_eq "0" "$(find "$UNARMED/.claude" -name '.vdgg-friction-*' | wc -l | tr -d ' ')" "an unarmed refusal creates no log"
@@ -180,7 +180,7 @@ run_pretool '{"tool_name":"Edit","cwd":"'"$TMPDIR_VDGG"'","tool_input":{"file_pa
 POST_TASK=$(sed -n "$(grep -n '^task ' "$LOG" | tail -1 | cut -d: -f1),\$p" "$LOG" | grep -E '^(deny|stop|loop) ')
 assert_eq "2" "$(printf '%s\n' "$POST_TASK" | grep -c .)" "two friction lines follow the last task marker, so showing only the last cannot pass"
 write_state "$TMPDIR_VDGG" testing 7 0
-SHOWN=$(vdgg_state_advance 6 reflection 2>&1 >/dev/null)
+SHOWN=$(VDGG_GUIDES=off vdgg_state_advance 6 reflection 2>&1 >/dev/null)
 # Compare the whole block against the log itself. Drop only the state
 # helper's own chatter, rather than listing the event words to keep: a
 # display that leaked a `task` marker should fail, not be filtered clean.

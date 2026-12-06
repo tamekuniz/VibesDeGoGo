@@ -457,11 +457,13 @@ vdgg_review_run() {
         "$@" || return $?
     else
         local review_command=""
-        if [ -f "${VDGG_CWD}/.vdgg-target" ]; then
-            review_command=$(grep '^REVIEW_COMMAND=' "${VDGG_CWD}/.vdgg-target" | head -1 | sed -E 's/^[^=]*=//' | sed -E 's/^"(.*)"$/\1/' | sed -E "s/^'(.*)'\$/\\1/" || true)
-        fi
+        local _cfg_dir="${VDGG_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/vdgg}" _cf
+        for _cf in "${VDGG_CWD}/vdgg.conf" "${_cfg_dir}/default.conf"; do
+            [ -z "$review_command" ] && [ -f "$_cf" ] || continue
+            review_command=$(grep '^REVIEW_COMMAND=' "$_cf" | head -1 | sed -E 's/^[^=]*=//' | sed -E 's/^"(.*)"$/\1/' | sed -E "s/^'(.*)'\$/\\1/" || true)
+        done
         if [ -z "$review_command" ]; then
-            echo "vdgg_review_run: no command given and no REVIEW_COMMAND in .vdgg-target" >&2
+            echo "vdgg_review_run: no command given and no REVIEW_COMMAND in vdgg.conf" >&2
             return 1
         fi
         bash -c "$review_command" || return $?

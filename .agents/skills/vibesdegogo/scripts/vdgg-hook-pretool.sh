@@ -26,7 +26,7 @@ if ! command -v jq >/dev/null 2>&1; then
   # Exception: when the repository opts in with VDGG_REQUIRED=on, tools cannot
   # be classified without jq, so fall through to the fail-closed branch below.
   if [ ! -f "$FALLBACK_CWD/.codex/.vdgg-active" ]; then
-    FALLBACK_REQUIRED=$(grep -m1 '^VDGG_REQUIRED=' "$FALLBACK_CWD/.vdgg-target" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' || true)
+    FALLBACK_REQUIRED=$(grep -m1 '^VDGG_REQUIRED=' "$FALLBACK_CWD/vdgg.conf" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' || true)
     if [ "$FALLBACK_REQUIRED" != "on" ]; then
       exit 0
     fi
@@ -55,7 +55,7 @@ fi
 # Entry gate (VDGG_REQUIRED): normally an unarmed session (no active id or
 # state) leaves the hook fail-open so unrelated repositories are never
 # touched. A repository can opt out of that leniency with VDGG_REQUIRED=on in
-# .vdgg-target: code-modifying tools are then denied until a session is armed
+# vdgg.conf: code-modifying tools are then denied until a session is armed
 # through vdgg_state_init. This closes the hole where an agent that ignores
 # the workflow contract simply never arms the gates (arming must not be a
 # voluntary act). Only the literal value `on` activates the gate. Gated tools
@@ -64,14 +64,14 @@ fi
 # behind a shell variable or an interpreter one-liner evades the literal
 # segment match.
 _vdgg_required() {
-  local target="$CWD/.vdgg-target" v
+  local target="$CWD/vdgg.conf" v
   [ -f "$target" ] || return 1
   v=$(grep -m1 '^VDGG_REQUIRED=' "$target" | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' || true)
   [ "$v" = "on" ]
 }
 
 _vdgg_entry_deny() {
-  echo "VibesDeGoGo! for Codex entry gate: this repository sets VDGG_REQUIRED=on in .vdgg-target and no VibesDeGoGo! session is armed. Code-modifying tools are blocked until Step 1 runs: source the skill's scripts/vdgg-state.sh and run vdgg_state_init. Only a human may relax this by editing .vdgg-target." >&2
+  echo "VibesDeGoGo! for Codex entry gate: this repository sets VDGG_REQUIRED=on in vdgg.conf and no VibesDeGoGo! session is armed. Code-modifying tools are blocked until Step 1 runs: source the skill's scripts/vdgg-state.sh and run vdgg_state_init. Only a human may relax this by editing vdgg.conf." >&2
   exit 2
 }
 
@@ -244,7 +244,7 @@ path_is_task_allowlisted() {
 
 path_is_sidecar_file() {
   local p="$1"
-  [[ "$p" == *".codex/.vdgg-"* ]] || [[ "$p" == *".vdgg-target" ]]
+  [[ "$p" == *".codex/.vdgg-"* ]] || [[ "$p" == *"vdgg.conf" ]]
 }
 
 if [ "$TOOL_NAME" = "Bash" ] && [ -f "$CWD/.codex/.vdgg-error-pending" ]; then
@@ -256,7 +256,7 @@ fi
 
 if [ "$TOOL_NAME" = "Bash" ]; then
   # Sidecar files (.codex/.vdgg-*) may only be written through vdgg_state_*
-  # helpers, and .vdgg-target only by a human (it holds executed config:
+  # helpers, and vdgg.conf only by a human (it holds executed config:
   # REVIEW_COMMAND). Split the command into shell
   # segments so a `git commit` segment (whose message may mention such a path)
   # cannot shield a mutating segment in the same line, e.g.
@@ -273,7 +273,7 @@ if [ "$TOOL_NAME" = "Bash" ]; then
   _vdgg_segs="${_vdgg_segs//|/$'\n'}"
   while IFS= read -r _vdgg_seg; do
     case "$_vdgg_seg" in
-      *".codex/.vdgg-"*|*".vdgg-target"*) ;;
+      *".codex/.vdgg-"*|*"vdgg.conf"*) ;;
       *) continue ;;
     esac
     if printf '%s' "$_vdgg_seg" | grep -qE "$GIT_COMMIT_PATTERN"; then
@@ -297,7 +297,7 @@ if [ "$TOOL_NAME" = "Bash" ]; then
         fi
         ;;
     esac
-    [ "$_vdgg_read_ok" -eq 1 ] || block "Direct writes to VibesDeGoGo! sidecar/target files are blocked. Use vdgg_state_* helpers; .vdgg-target must be set by a human. To read one, lead with a read-only verb such as cat/grep/head and add no output redirection (only /dev/null is exempt)."
+    [ "$_vdgg_read_ok" -eq 1 ] || block "Direct writes to VibesDeGoGo! sidecar/target files are blocked. Use vdgg_state_* helpers; vdgg.conf must be set by a human. To read one, lead with a read-only verb such as cat/grep/head and add no output redirection (only /dev/null is exempt)."
   done <<< "$_vdgg_segs"
 fi
 
@@ -381,8 +381,8 @@ fi
 
 if [ "$TOOL_NAME" = "Bash" ] && [ "$PHASE" = "implementing" ]; then
   TEST_PATTERN='swift[[:space:]]+test|xcodebuild[[:space:]]+[^|]*[[:space:]]test|pytest|npm[[:space:]]+(run[[:space:]]+)?test|pnpm[[:space:]]+(run[[:space:]]+)?test|yarn[[:space:]]+(run[[:space:]]+)?test|go[[:space:]]+test|cargo[[:space:]]+test|jest|vitest|mocha'
-  if [ -f "$CWD/.vdgg-target" ]; then
-    EXTRA=$(grep '^TEST_COMMAND_PATTERN=' "$CWD/.vdgg-target" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' | head -1)
+  if [ -f "$CWD/vdgg.conf" ]; then
+    EXTRA=$(grep '^TEST_COMMAND_PATTERN=' "$CWD/vdgg.conf" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' | head -1)
     [ -z "${EXTRA:-}" ] || TEST_PATTERN="${TEST_PATTERN}|${EXTRA}"
   fi
   if printf '%s' "$COMMAND" | grep -qE "(^|[[:space:];&|(])(${TEST_PATTERN})([[:space:]]|$)"; then
@@ -516,8 +516,8 @@ case "$PHASE" in
         fi
         # No code edits after verification; configured version files may change
         # only during progress/followup/commit, never in verified.
-        if [ "$PHASE" != "verified" ] && [ -f "$CWD/.vdgg-target" ]; then
-          if grep -E '^VERSION_FILE_[0-9]+_PATH=' "$CWD/.vdgg-target" | sed -E 's/^[^=]*=//' | sed -E 's/^"(.*)"$/\1/' | sed -E "s/^'(.*)'\$/\\1/" | grep -qx "$file_path"; then
+        if [ "$PHASE" != "verified" ] && [ -f "$CWD/vdgg.conf" ]; then
+          if grep -E '^VERSION_FILE_[0-9]+_PATH=' "$CWD/vdgg.conf" | sed -E 's/^[^=]*=//' | sed -E 's/^"(.*)"$/\1/' | sed -E "s/^'(.*)'\$/\\1/" | grep -qx "$file_path"; then
             continue
           fi
         fi
@@ -539,9 +539,9 @@ ${CONF_PROBLEMS}"
     # branch-pr workflow forbids committing or pushing directly on the base branch.
     if [ "$TOOL_NAME" = "Bash" ] && [ "$PHASE" = "commit" ]; then
       WF=branch-pr; BB=""
-      if [ -f "$CWD/.vdgg-target" ]; then
-        WF=$( { grep -E '^WORKFLOW=' "$CWD/.vdgg-target" 2>/dev/null || true; } | tail -1 | sed -E 's/^[^=]*=//; s/^"//; s/"$//')
-        BB=$( { grep -E '^BASE_BRANCH=' "$CWD/.vdgg-target" 2>/dev/null || true; } | tail -1 | sed -E 's/^[^=]*=//; s/^"//; s/"$//')
+      if [ -f "$CWD/vdgg.conf" ]; then
+        WF=$( { grep -E '^WORKFLOW=' "$CWD/vdgg.conf" 2>/dev/null || true; } | tail -1 | sed -E 's/^[^=]*=//; s/^"//; s/"$//')
+        BB=$( { grep -E '^BASE_BRANCH=' "$CWD/vdgg.conf" 2>/dev/null || true; } | tail -1 | sed -E 's/^[^=]*=//; s/^"//; s/"$//')
         case "$WF" in trunk|branch-pr) ;; *) WF=branch-pr ;; esac
       fi
       if [ "$WF" != "trunk" ]; then

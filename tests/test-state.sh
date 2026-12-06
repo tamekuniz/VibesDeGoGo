@@ -89,16 +89,16 @@ set -e
 assert_exit_code 0 "$STATUS" "review_run succeeds with passing review"
 assert_file_exists ".claude/.vdgg-review-sentinel-${ID2}-0" "passing review writes sentinel"
 
-# vdgg_review_run with REVIEW_COMMAND from .vdgg-target.
+# vdgg_review_run with REVIEW_COMMAND from vdgg.conf.
 rm -f ".claude/.vdgg-review-sentinel-${ID2}-0"
-printf 'REVIEW_COMMAND="true"\n' > .vdgg-target
+printf 'REVIEW_COMMAND="true"\n' > vdgg.conf
 set +e
 vdgg_review_run >/dev/null 2>&1
 STATUS=$?
 set -e
-assert_exit_code 0 "$STATUS" "review_run uses REVIEW_COMMAND from .vdgg-target"
+assert_exit_code 0 "$STATUS" "review_run uses REVIEW_COMMAND from vdgg.conf"
 assert_file_exists ".claude/.vdgg-review-sentinel-${ID2}-0" "target-config review writes sentinel"
-rm -f .vdgg-target
+rm -f vdgg.conf
 
 # P1-Both-3: vdgg_state_write rejects an unknown phase (enumeration, not regex) and lists valid phases.
 CUR_STEP=$(grep '^step=' ".claude/.vdgg-state-${ID2}" | cut -d= -f2)

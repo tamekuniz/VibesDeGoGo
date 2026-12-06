@@ -25,7 +25,11 @@ export VDGG_CWD="${VDGG_CWD:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 3. 開始時に1回だけ state を初期化（`.codex/` に記録、現在地は `vdgg-loop.sh status`）:
    ```bash
    source "$VDGG_CODEX_SKILL_DIR/scripts/vdgg-state.sh"
-   vdgg_state_init --formation "${VDGG_FORMATION:-qwenclaude-local}"
+   if [ -n "${VDGG_FORMATION:-}" ]; then
+     vdgg_state_init --formation "$VDGG_FORMATION"
+   else
+     vdgg_state_init
+   fi
    ```
 4. ユーザーへ制御を返す停止直前に `tasks/vdgg/{id}/status.md` へ stop note（1行カード）を書く（書式はエディション契約の「運用」節）。
 

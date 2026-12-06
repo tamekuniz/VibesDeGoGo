@@ -43,7 +43,7 @@ _vdgg_agy_resolve_root() {
 
 _vdgg_agy_is_required() {
   local root="$1" target v
-  target="$root/.vdgg-target"
+  target="$root/vdgg.conf"
   [ -f "$target" ] || return 1
   v=$(grep -m1 '^VDGG_REQUIRED=' "$target" 2>/dev/null | sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/; s/^'\''(.*)'\''$/\1/' || true)
   [ "$v" = "on" ]

@@ -103,7 +103,7 @@ write tools would bypass those guards. Keep its read-only fast paths as well.
 
 ## 4. Project Setup
 
-Optionally create `.vdgg-target` in the project root. See `target_schema.md`.
+Optionally create `vdgg.conf` in the project root. See `target_schema.md`.
 
 The `.claude/` directory is created automatically by `vdgg_state_init`.
 

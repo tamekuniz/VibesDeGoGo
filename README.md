@@ -87,7 +87,7 @@ When you select a Formation, Step 1 pins it in state:
 vdgg_state_init --formation local-balanced
 ```
 
-The wrapper receives `VDGG_EXECUTOR_FORMATION`, `VDGG_EXECUTOR_AI`, `VDGG_EXECUTOR_STEP`, `VDGG_EXECUTOR_INPUT`, and `VDGG_EXECUTOR_OUTPUT`. Executor failure preserves state and stops; it never silently falls back to `inline`. With no Formation, the historical inline behavior and `.vdgg-target` executor settings remain unchanged.
+The wrapper receives `VDGG_EXECUTOR_FORMATION`, `VDGG_EXECUTOR_AI`, `VDGG_EXECUTOR_STEP`, `VDGG_EXECUTOR_INPUT`, and `VDGG_EXECUTOR_OUTPUT`. Executor failure preserves state and stops; it never silently falls back to `inline`. With no Formation, the historical inline behavior and `vdgg.conf` executor settings remain unchanged.
 
 ## Layout
 
@@ -212,7 +212,7 @@ Without `jq`, the hooks do nothing and stay out of the way in repositories where
 
 ## Project Configuration
 
-For each project, optionally create `.vdgg-target` in the project root. See:
+For each project, optionally create `vdgg.conf` in the project root. See:
 
 ```text
 skills/vibesdegogo/references/target_schema.md
@@ -243,7 +243,7 @@ The complete footprint, so you (or your agent) can remove everything.
 - Remove the four hook entries (`PreToolUse`, `PostToolUse`, `Stop`, `UserPromptSubmit`) that reference `vdgg-hook-*.sh` from `~/.codex/hooks.json`.
 - Per-repository session artifacts: `.codex/.vdgg-*` and `tasks/vdgg/` are safe to delete. `.gitignore` gains an auto-appended block for `.codex/.vdgg-*`; drop it if you like.
 
-Both editions: keep `.vdgg-target` — it is your configuration file, not something VDGG installed.
+Both editions: keep `vdgg.conf` — it is your configuration file, not something VDGG installed.
 
 ## Test
 

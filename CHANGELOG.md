@@ -9,6 +9,31 @@ grouped by edition. Their histories are merged into this repository.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-07
+
+### Changed
+
+- Replaced hidden `.vdgg-target` with visible project-root `vdgg.conf` across
+  all editions, hooks, docs, and tests, with user-wide fallback to
+  `${VDGG_CONFIG_DIR:-~/.config/vdgg}/default.conf` (repository-local
+  `VDGG_REQUIRED` and `VERSION_FILE_*` remain project-local only). Added
+  `vdgg-loop.sh init-config [--global]` to scaffold templates. Tests:
+  `tests/test-vdgg-conf.sh`.
+- Changed `GRILLME` default to `on` (opt-out via `off` or `auto`), recognized
+  both `grill-me` and `grilling` skill names, and required a visible warning
+  when the skill is missing instead of silently skipping.
+- Removed hardcoded `qwenclaude-local` default Formation from `skills/vdgg/SKILL.md`
+  so hosts without `VDGG_FORMATION` stay inline by default.
+
+### Fixed
+
+- Emitted Step 0–2 (`declare`) guide on `vdgg_state_init` in `core/vdgg-state-core.sh`.
+- Fixed Step 5 -> Step 6 deadlock when `vdgg_task_begin` was skipped: entering
+  Step 6 with an empty allowlist now warns with the recovery command and permits
+  `vdgg_state_advance 5 task-selected` to recover without relaxing protection
+  once an allowlist is declared.
+- Isolated `tests/test-friction-log.sh` from step-guide stderr output.
+
 ## [1.0.0] - 2026-12-07
 
 ### Added
