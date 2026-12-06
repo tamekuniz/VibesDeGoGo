@@ -12,6 +12,7 @@ CX="$ROOT/.agents/skills/vibesdegogo"
 # through thin shims so bug fixes and state-machine updates never drift.
 CORE_SCRIPTS=(
     vdgg-state-core.sh
+    vdgg-review-core.sh
     vdgg-evidence.sh
     vdgg-llm-start.sh
     vdgg-exec-claude.sh

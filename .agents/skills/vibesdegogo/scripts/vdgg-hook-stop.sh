@@ -13,10 +13,18 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 0
 fi
 
-STOP_HOOK_ACTIVE=$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // false')
+STOP_HOOK_ACTIVE="" CWD="" LAST_MESSAGE=""
+{
+  IFS= read -r -d '' STOP_HOOK_ACTIVE || true
+  IFS= read -r -d '' CWD || true
+  IFS= read -r -d '' LAST_MESSAGE || true
+} < <(printf '%s' "$INPUT" | jq -j '
+  ((.stop_hook_active // false) | tostring), "\u0000",
+  (.cwd // ""), "\u0000",
+  (.last_assistant_message // ""), "\u0000"
+')
 [ "$STOP_HOOK_ACTIVE" = "true" ] && exit 0
 
-CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // empty')
 [ -n "$CWD" ] || CWD=$(pwd)
 if ROOT=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null); then
   CWD="$ROOT"
@@ -28,14 +36,18 @@ VDGG_ID=$(cat "$ACTIVE_FILE")
 STATE_FILE="$CWD/.codex/.vdgg-state-${VDGG_ID}"
 [ -f "$STATE_FILE" ] || { printf '{}\n'; exit 0; }
 
-LAST_MESSAGE=$(printf '%s' "$INPUT" | jq -r '.last_assistant_message // empty')
 if printf '%s' "$LAST_MESSAGE" | grep -qF '[Intentional Stop]'; then
   printf '{}\n'
   exit 0
 fi
 
-STEP=$(grep '^step=' "$STATE_FILE" | cut -d= -f2 || true)
-PHASE=$(grep '^phase=' "$STATE_FILE" | cut -d= -f2 || true)
+STEP="" PHASE=""
+while IFS='=' read -r _k _v; do
+  case "$_k" in
+    step) STEP="$_v" ;;
+    phase) PHASE="$_v" ;;
+  esac
+done < "$STATE_FILE"
 
 cat <<EOF
 {

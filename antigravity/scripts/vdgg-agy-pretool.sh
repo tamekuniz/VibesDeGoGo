@@ -33,7 +33,18 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 0
 fi
 
-RAW_CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // .workspacePaths[0] // empty')
+RAW_CWD="" TOOL_NAME="" CMD="" FPATH=""
+{
+  IFS= read -r -d '' RAW_CWD || true
+  IFS= read -r -d '' TOOL_NAME || true
+  IFS= read -r -d '' CMD || true
+  IFS= read -r -d '' FPATH || true
+} < <(printf '%s' "$INPUT" | jq -j '
+  (.cwd // .workspacePaths[0] // ""), "\u0000",
+  (.toolCall.name // ""), "\u0000",
+  (.toolCall.args.CommandLine // .toolCall.args.command // ""), "\u0000",
+  (.toolCall.args.Path // .toolCall.args.TargetFile // .toolCall.args.file_path // ""), "\u0000"
+')
 ROOT=$(_vdgg_agy_resolve_root "$RAW_CWD")
 
 VDGG_ID=""
@@ -56,8 +67,6 @@ if ! CODEX_SKILL_DIR=$(_vdgg_agy_resolve_codex_skill_dir); then
   exit 0
 fi
 
-TOOL_NAME=$(printf '%s' "$INPUT" | jq -r '.toolCall.name // empty')
-
 # Block subagent/workflow fan-out until requirements are fixed (mirrors Claude Code's Agent guard).
 if [ "$ARMED" -eq 1 ]; then
   STATE_FILE="$ROOT/.codex/.vdgg-state-${VDGG_ID}"
@@ -76,23 +85,23 @@ fi
 
 # Classify Antigravity tool names into Codex hook tool_name + tool_input.
 MAPPED_TOOL=""
-MAPPED_INPUT=""
+PAYLOAD=""
 
 case "$TOOL_NAME" in
   run_command)
     MAPPED_TOOL="Bash"
-    CMD=$(printf '%s' "$INPUT" | jq -r '.toolCall.args.CommandLine // .toolCall.args.command // empty')
-    MAPPED_INPUT=$(jq -nc --arg command "$CMD" '{command: $command}')
+    PAYLOAD=$(jq -nc --arg cwd "$ROOT" --arg tool_name "$MAPPED_TOOL" --arg command "$CMD" \
+      '{cwd: $cwd, tool_name: $tool_name, tool_input: {command: $command}}')
     ;;
   edit_file|replace_file_content|multi_replace_file_content)
     MAPPED_TOOL="Edit"
-    FPATH=$(printf '%s' "$INPUT" | jq -r '.toolCall.args.Path // .toolCall.args.TargetFile // .toolCall.args.file_path // empty')
-    MAPPED_INPUT=$(jq -nc --arg file_path "$FPATH" '{file_path: $file_path}')
+    PAYLOAD=$(jq -nc --arg cwd "$ROOT" --arg tool_name "$MAPPED_TOOL" --arg file_path "$FPATH" \
+      '{cwd: $cwd, tool_name: $tool_name, tool_input: {file_path: $file_path}}')
     ;;
   write_file|write_to_file)
     MAPPED_TOOL="Write"
-    FPATH=$(printf '%s' "$INPUT" | jq -r '.toolCall.args.Path // .toolCall.args.TargetFile // .toolCall.args.file_path // empty')
-    MAPPED_INPUT=$(jq -nc --arg file_path "$FPATH" '{file_path: $file_path}')
+    PAYLOAD=$(jq -nc --arg cwd "$ROOT" --arg tool_name "$MAPPED_TOOL" --arg file_path "$FPATH" \
+      '{cwd: $cwd, tool_name: $tool_name, tool_input: {file_path: $file_path}}')
     ;;
   read_file|view_file|view_file_outline|view_code_item|grep_search|find_by_name|list_dir|\
   update_focus|update_steps|ask_question|search_web|read_url_content|\
@@ -103,22 +112,16 @@ case "$TOOL_NAME" in
     ;;
   *)
     # Fail closed on unknown tools that expose a file path.
-    FPATH=$(printf '%s' "$INPUT" | jq -r '.toolCall.args.Path // .toolCall.args.TargetFile // .toolCall.args.file_path // empty')
     if [ -n "$FPATH" ]; then
       MAPPED_TOOL="Write"
-      MAPPED_INPUT=$(jq -nc --arg file_path "$FPATH" '{file_path: $file_path}')
+      PAYLOAD=$(jq -nc --arg cwd "$ROOT" --arg tool_name "$MAPPED_TOOL" --arg file_path "$FPATH" \
+        '{cwd: $cwd, tool_name: $tool_name, tool_input: {file_path: $file_path}}')
     else
       _vdgg_agy_json_allow
       exit 0
     fi
     ;;
 esac
-
-PAYLOAD=$(jq -nc \
-  --arg cwd "$ROOT" \
-  --arg tool_name "$MAPPED_TOOL" \
-  --argjson tool_input "$MAPPED_INPUT" \
-  '{cwd: $cwd, tool_name: $tool_name, tool_input: $tool_input}')
 
 ERR_FILE=$(mktemp "${TMPDIR:-/tmp}/vdgg-agy-pre.XXXXXX")
 trap 'rm -f "$ERR_FILE"' EXIT

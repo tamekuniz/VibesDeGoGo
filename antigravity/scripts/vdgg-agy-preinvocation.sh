@@ -31,11 +31,16 @@ fi
 
 CODEX_SKILL_DIR=$(_vdgg_agy_resolve_codex_skill_dir 2>/dev/null || printf '%s' "$HOME/.agents/skills/vibesdegogo")
 STATE_FILE="$ROOT/.codex/.vdgg-state-${VDGG_ID}"
-STEP=$(_vdgg_agy_state_get step "$STATE_FILE")
-PHASE=$(_vdgg_agy_state_get phase "$STATE_FILE")
-LOOP_COUNT=$(_vdgg_agy_state_get loop_count "$STATE_FILE")
-CURRENT_TASK=$(_vdgg_agy_state_get current_task "$STATE_FILE")
-FORMATION=$(_vdgg_agy_state_get formation "$STATE_FILE")
+STEP="" PHASE="" LOOP_COUNT="" CURRENT_TASK="" FORMATION=""
+while IFS='=' read -r _k _v; do
+  case "$_k" in
+    step) STEP="$_v" ;;
+    phase) PHASE="$_v" ;;
+    loop_count) LOOP_COUNT="$_v" ;;
+    current_task) CURRENT_TASK="$_v" ;;
+    formation) FORMATION="$_v" ;;
+  esac
+done < "$STATE_FILE"
 
 MSG="VibesDeGoGo! active session: id=${VDGG_ID}, step=${STEP}, phase=${PHASE}, loop=${LOOP_COUNT:-0}"
 [ -n "$CURRENT_TASK" ] && MSG="${MSG}, task=${CURRENT_TASK}"

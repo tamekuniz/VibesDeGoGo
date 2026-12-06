@@ -26,19 +26,26 @@ if ! command -v jq >/dev/null 2>&1; then
     exit 0
 fi
 
-# Prevent recursive Stop hook loops.
-STOP_HOOK_ACTIVE=$(echo "$INPUT" | jq -r '.stop_hook_active // false')
+# Prevent recursive Stop hook loops, extract transcript_path and cwd in one jq pass.
+STOP_HOOK_ACTIVE="" TRANSCRIPT_PATH="" CWD=""
+{
+    IFS= read -r -d '' STOP_HOOK_ACTIVE || true
+    IFS= read -r -d '' TRANSCRIPT_PATH || true
+    IFS= read -r -d '' CWD || true
+} < <(printf '%s' "$INPUT" | jq -j '
+    ((.stop_hook_active // false) | tostring), "\u0000",
+    (.transcript_path // ""), "\u0000",
+    (.cwd // ""), "\u0000"
+')
 if [ "$STOP_HOOK_ACTIVE" = "true" ]; then
     exit 0
 fi
 
-TRANSCRIPT_PATH=$(echo "$INPUT" | jq -r '.transcript_path // empty')
 if [ -z "$TRANSCRIPT_PATH" ] || [ ! -f "$TRANSCRIPT_PATH" ]; then
     exit 0
 fi
 
 # CWD must come from the hook payload; transcript path decoding is lossy.
-CWD=$(echo "$INPUT" | jq -r '.cwd // empty')
 if [ -z "$CWD" ] || [ ! -d "$CWD" ]; then
     exit 0
 fi
@@ -59,8 +66,13 @@ if [ ! -f "$STATE_FILE" ]; then
     exit 0
 fi
 
-PHASE=$(grep "^phase=" "$STATE_FILE" | cut -d= -f2 || true)
-STEP=$(grep "^step=" "$STATE_FILE" | cut -d= -f2 || true)
+STEP="" PHASE=""
+while IFS='=' read -r _k _v; do
+    case "$_k" in
+        step) STEP="$_v" ;;
+        phase) PHASE="$_v" ;;
+    esac
+done < "$STATE_FILE"
 
 # Current-turn assistant messages begin after the last user message.
 LAST_USER_LINE=$(jq -r 'select(.type=="user" and ((.message.content | type) == "string" or ((.message.content | type) == "array" and (.message.content[0].type // "") != "tool_result"))) | input_line_number' "$TRANSCRIPT_PATH" 2>/dev/null | tail -1)

@@ -24,7 +24,7 @@ EOF
 run_hook() {
     local json="$1"
     set +e
-    printf '%s' "$json" | bash "$STOPHOOK" >/tmp/vdgg-test-stop.out 2>/tmp/vdgg-test-stop.err
+    printf '%s' "$json" | bash "$STOPHOOK" >"$TMPDIR_VDGG/vdgg-test-stop.out" 2>"$TMPDIR_VDGG/vdgg-test-stop.err"
     # zsh: $status is a read-only alias for $?, so assigning to it aborts the function.
     local rc=$?
     set -e
@@ -37,10 +37,10 @@ assert_exit_code 0 "$STATUS" "intentional stop text is allowed"
 
 STATUS=$(run_hook '{"cwd":"'"$TMPDIR_VDGG"'","last_assistant_message":"done"}')
 assert_exit_code 0 "$STATUS" "active workflow stop returns a continuation decision"
-STOP_DECISION=$(cat /tmp/vdgg-test-stop.out)
+STOP_DECISION=$(cat "$TMPDIR_VDGG/vdgg-test-stop.out")
 assert_contains "$STOP_DECISION" '"decision": "block"' "active workflow cannot stop silently"
 
 STATUS=$(VDGG_HOOK_BYPASS=1 run_hook '{"cwd":"'"$TMPDIR_VDGG"'","last_assistant_message":"done"}')
 assert_exit_code 0 "$STATUS" "VDGG_HOOK_BYPASS=1 allows stop hook to pass through"
-BYPASS_DECISION=$(cat /tmp/vdgg-test-stop.out)
+BYPASS_DECISION=$(cat "$TMPDIR_VDGG/vdgg-test-stop.out")
 assert_eq "{}" "$BYPASS_DECISION" "VDGG_HOOK_BYPASS=1 returns empty allow JSON"

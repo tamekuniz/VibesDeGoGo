@@ -23,7 +23,22 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 0
 fi
 
-RAW_CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // .workspacePaths[0] // empty')
+RAW_CWD="" TOOL_NAME="" ERROR_MSG="" READ_PATH="" CMD="" FPATH=""
+{
+  IFS= read -r -d '' RAW_CWD || true
+  IFS= read -r -d '' TOOL_NAME || true
+  IFS= read -r -d '' ERROR_MSG || true
+  IFS= read -r -d '' READ_PATH || true
+  IFS= read -r -d '' CMD || true
+  IFS= read -r -d '' FPATH || true
+} < <(printf '%s' "$INPUT" | jq -j '
+  (.cwd // .workspacePaths[0] // ""), "\u0000",
+  (.toolCall.name // ""), "\u0000",
+  (.error // ""), "\u0000",
+  (.toolCall.args.Path // .toolCall.args.AbsolutePath // .toolCall.args.SearchPath // .toolCall.args.SearchDirectory // .toolCall.args.DirectoryPath // ""), "\u0000",
+  (.toolCall.args.CommandLine // .toolCall.args.command // ""), "\u0000",
+  (.toolCall.args.Path // .toolCall.args.TargetFile // .toolCall.args.file_path // ""), "\u0000"
+')
 ROOT=$(_vdgg_agy_resolve_root "$RAW_CWD")
 
 if ! VDGG_ID=$(_vdgg_agy_active_id "$ROOT" 2>/dev/null); then
@@ -38,45 +53,17 @@ fi
 
 STATE_FILE="$ROOT/.codex/.vdgg-state-${VDGG_ID}"
 PHASE=$(_vdgg_agy_state_get phase "$STATE_FILE")
-TOOL_NAME=$(printf '%s' "$INPUT" | jq -r '.toolCall.name // empty')
-ERROR_MSG=$(printf '%s' "$INPUT" | jq -r '.error // empty')
 
 # Record Step 3 read evidence only after a native read/search tool succeeds.
 case "$TOOL_NAME" in
   read_file|view_file|view_file_outline|view_code_item|grep_search|find_by_name|list_dir)
     if [ "$PHASE" = "investigating" ] && [ -z "$ERROR_MSG" ]; then
-      READ_PATH=$(printf '%s' "$INPUT" | jq -r '.toolCall.args.Path // .toolCall.args.AbsolutePath // .toolCall.args.SearchPath // .toolCall.args.SearchDirectory // .toolCall.args.DirectoryPath // empty')
       if [ -n "$READ_PATH" ] && [ -f "$CODEX_SKILL_DIR/scripts/vdgg-evidence.sh" ]; then
         # shellcheck source=/dev/null
         . "$CODEX_SKILL_DIR/scripts/vdgg-evidence.sh"
         printf '%s\n' "$READ_PATH" | _vdgg_ev_record_reads "$ROOT/.codex/.vdgg-read-${VDGG_ID}" "$ROOT" || true
       fi
     fi
-    printf '{}\n'
-    exit 0
-    ;;
-esac
-
-MAPPED_TOOL=""
-MAPPED_INPUT=""
-
-case "$TOOL_NAME" in
-  run_command)
-    MAPPED_TOOL="Bash"
-    CMD=$(printf '%s' "$INPUT" | jq -r '.toolCall.args.CommandLine // .toolCall.args.command // empty')
-    MAPPED_INPUT=$(jq -nc --arg command "$CMD" '{command: $command}')
-    ;;
-  edit_file|replace_file_content|multi_replace_file_content)
-    MAPPED_TOOL="Edit"
-    FPATH=$(printf '%s' "$INPUT" | jq -r '.toolCall.args.Path // .toolCall.args.TargetFile // .toolCall.args.file_path // empty')
-    MAPPED_INPUT=$(jq -nc --arg file_path "$FPATH" '{file_path: $file_path}')
-    ;;
-  write_file|write_to_file)
-    MAPPED_TOOL="Write"
-    FPATH=$(printf '%s' "$INPUT" | jq -r '.toolCall.args.Path // .toolCall.args.TargetFile // .toolCall.args.file_path // empty')
-    MAPPED_INPUT=$(jq -nc --arg file_path "$FPATH" '{file_path: $file_path}')
-    ;;
-  *)
     printf '{}\n'
     exit 0
     ;;
@@ -93,13 +80,25 @@ if [ -n "$ERROR_MSG" ]; then
   esac
 fi
 
-PAYLOAD=$(jq -nc \
-  --arg cwd "$ROOT" \
-  --arg tool_name "$MAPPED_TOOL" \
-  --argjson tool_input "$MAPPED_INPUT" \
-  --argjson exit_code "$EXIT_CODE" \
-  --arg stderr "$ERROR_MSG" \
-  '{cwd: $cwd, tool_name: $tool_name, tool_input: $tool_input, tool_response: {exit_code: $exit_code, stderr: $stderr}}')
+PAYLOAD=""
+case "$TOOL_NAME" in
+  run_command)
+    PAYLOAD=$(jq -nc --arg cwd "$ROOT" --arg command "$CMD" --argjson exit_code "$EXIT_CODE" --arg stderr "$ERROR_MSG" \
+      '{cwd: $cwd, tool_name: "Bash", tool_input: {command: $command}, tool_response: {exit_code: $exit_code, stderr: $stderr}}')
+    ;;
+  edit_file|replace_file_content|multi_replace_file_content)
+    PAYLOAD=$(jq -nc --arg cwd "$ROOT" --arg file_path "$FPATH" --argjson exit_code "$EXIT_CODE" --arg stderr "$ERROR_MSG" \
+      '{cwd: $cwd, tool_name: "Edit", tool_input: {file_path: $file_path}, tool_response: {exit_code: $exit_code, stderr: $stderr}}')
+    ;;
+  write_file|write_to_file)
+    PAYLOAD=$(jq -nc --arg cwd "$ROOT" --arg file_path "$FPATH" --argjson exit_code "$EXIT_CODE" --arg stderr "$ERROR_MSG" \
+      '{cwd: $cwd, tool_name: "Write", tool_input: {file_path: $file_path}, tool_response: {exit_code: $exit_code, stderr: $stderr}}')
+    ;;
+  *)
+    printf '{}\n'
+    exit 0
+    ;;
+esac
 
 env -u VDGG_CWD -u VDGG_STATE_DIR -u VDGG_TASKS_DIR \
   VDGG_CODEX_SKILL_DIR="$CODEX_SKILL_DIR" \
