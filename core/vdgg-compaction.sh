@@ -59,16 +59,36 @@ FILE="$ROOT/tasks/vdgg/$ID/compaction.md"
 MARKER="$SIDE/.vdgg-compacted-$ID"
 
 _check_compaction_headings() {
-    local f="$1" sec body missing=""
+    local f="$1" sec line h on has_body missing=""
     for sec in "目的" "確定事実" "変更済み" "行き詰まり" "次の一手"; do
-        body=$(VDGG_H="$sec" awk '
-            /^## / {
-                h = substr($0, 4); sub(/[ \t]+$/, "", h)
-                on = (h == ENVIRON["VDGG_H"]); next
-            }
-            on && NF { print }
-        ' "$f" 2>/dev/null)
-        if [ -z "$body" ]; then
+        on=0
+        has_body=0
+        while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in
+                "## "*)
+                    h="${line#\#\# }"
+                    while [ -n "$h" ]; do
+                        case "$h" in
+                            *" "|*"	") h="${h%?}" ;;
+                            *) break ;;
+                        esac
+                    done
+                    if [ "$h" = "$sec" ]; then
+                        on=1
+                    else
+                        on=0
+                    fi
+                    ;;
+                *)
+                    if [ "$on" -eq 1 ]; then
+                        case "$line" in
+                            *[!$' \t\r']*) has_body=1; break ;;
+                        esac
+                    fi
+                    ;;
+            esac
+        done < "$f"
+        if [ "$has_body" -eq 0 ]; then
             missing="${missing} ## ${sec}"
         fi
     done
