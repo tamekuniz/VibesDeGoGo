@@ -746,6 +746,9 @@ case "$PHASE" in
             if { [ "$PHASE" = "progress" ] || [ "$PHASE" = "followup" ] || [ "$PHASE" = "commit" ]; } && [ -n "$FILE_PATH" ]; then
                 # progress.md and shared followups.md remain editable for validation, followup triage, and commit notes.
                 if [[ "$FILE_PATH" == "${TASKS_DIR}/progress.md" ]] \
+                    || [[ "$FILE_PATH" == "${TASKS_DIR}/confession.md" ]] \
+                    || [[ "$FILE_PATH" == "${TASKS_DIR}/findings.md" ]] \
+                    || [[ "$FILE_PATH" == "${TASKS_DIR}"/evidence/* ]] \
                     || [[ "$FILE_PATH" == "$CWD/tasks/vdgg/followups.md" ]] \
                     || [[ "$FILE_PATH" == "tasks/vdgg/followups.md" ]] \
                     || { [ "$PHASE" = "followup" ] && [[ "$FILE_PATH" == "${TASKS_DIR}/"* ]]; }; then
@@ -770,6 +773,25 @@ case "$PHASE" in
             fi
             echo "VibesDeGoGo! Step ${STEP} (${PHASE}) [${VDGG_ID}]: This action is blocked in the current phase." >&2
             exit 2
+        fi
+        # Pre-commit confession & audit gate (opt-in via VDGG_CONFESSION=on).
+        if [ "$TOOL_NAME" = "Bash" ] && [ "$PHASE" = "followup" ] \
+            && echo "$GATE_COMMAND" | grep -qE 'vdgg_state_(advance|loop|write)[[:space:]]+10[[:space:]]+commit([^[:alnum:]_-]|$)' \
+            && [ -f "${_VDGG_HOOK_DIR}/vdgg-evidence.sh" ]; then
+            _vdgg_load_evidence
+            if _vdgg_ev_confession_enabled "$CWD"; then
+                if ! CONF_PROBLEMS=$(_vdgg_ev_check_confession "$TASKS_DIR" "$CWD/.claude/.vdgg-friction-${VDGG_ID}"); then
+                    {
+                        echo "VibesDeGoGo! Step ${STEP} (${PHASE}) [${VDGG_ID}]: Confession gate (VDGG_CONFESSION=on) is not complete:"
+                        printf '%s\n' "$CONF_PROBLEMS" | sed 's/^/  - /'
+                    } >&2
+                    exit 2
+                fi
+                if ! AUDIT_PROBLEMS=$(_vdgg_ev_check_audit "$CWD/.claude/.vdgg-audit-${VDGG_ID}" "${TASKS_DIR}/confession.md"); then
+                    echo "VibesDeGoGo! Step ${STEP} (${PHASE}) [${VDGG_ID}]: Confession audit: ${AUDIT_PROBLEMS}" >&2
+                    exit 2
+                fi
+            fi
         fi
         # branch-pr workflow forbids committing or pushing directly on the base branch.
         if [ "$TOOL_NAME" = "Bash" ] && [ "$PHASE" = "commit" ]; then

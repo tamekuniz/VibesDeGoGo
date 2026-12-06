@@ -832,6 +832,17 @@ vdgg_lm_cmd_advance() {
         vdgg_lm_acceptance_gate || exit 1
     fi
     core_state || exit 1
+    if [ "$step" = "10" ] && [ "$phase" = "commit" ] && _vdgg_ev_confession_enabled "$ROOT"; then
+        local conf_err audit_err
+        if ! conf_err=$(_vdgg_ev_check_confession "$TASKS" "$SIDE/.vdgg-friction-$ID"); then
+            printf 'vdgg-loop: confession gate (VDGG_CONFESSION=on) blocked advance 10 commit:\n%s\n' "$conf_err" >&2
+            exit 1
+        fi
+        if ! audit_err=$(_vdgg_ev_check_audit "$SIDE/.vdgg-audit-$ID" "$TASKS/confession.md"); then
+            printf 'vdgg-loop: confession audit (VDGG_CONFESSION=on): %s\n' "$audit_err" >&2
+            exit 1
+        fi
+    fi
     vdgg_state_advance "$step" "$phase" || exit 1
     if [ "$step" = "3" ] && [ "$phase" = "investigating" ]; then
         vdgg_lm_freeze_first

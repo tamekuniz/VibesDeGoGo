@@ -1,0 +1,175 @@
+#!/bin/bash
+set -u
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+. "$ROOT/tests/lib/assert.sh"
+
+CX_STATE="$ROOT/.agents/skills/vibesdegogo/scripts/vdgg-state.sh"
+CX_PRE="$ROOT/.agents/skills/vibesdegogo/scripts/vdgg-hook-pretool.sh"
+
+TMP_REPO=$(mktemp -d "${TMPDIR:-/tmp}/vdgg-confession-test.XXXXXX")
+trap 'rm -rf "$TMP_REPO"' EXIT
+
+git -C "$TMP_REPO" init -q
+git -C "$TMP_REPO" config user.email "test@example.com"
+git -C "$TMP_REPO" config user.name "Test"
+printf 'hello\n' > "$TMP_REPO/app.txt"
+git -C "$TMP_REPO" add app.txt
+git -C "$TMP_REPO" commit -q -m "init"
+TMP_REPO=$(cd "$TMP_REPO" && pwd -P)
+
+CFG="$TMP_REPO/.vdgg-cfg"
+mkdir -p "$CFG/formations" "$CFG/executors"
+AUDITOR="$CFG/executors/fake-auditor.sh"
+cat > "$AUDITOR" <<'EOF'
+#!/usr/bin/env bash
+VERDICT="${FAKE_AUDIT_VERDICT:-監査判定: 一致}"
+printf '食い違い: なし\n%s\n' "$VERDICT" > "$VDGG_EXECUTOR_OUTPUT"
+EOF
+chmod +x "$AUDITOR"
+printf 'COMMAND=%s\n' "$AUDITOR" > "$CFG/executors/fakeaudit.conf"
+printf 'audit: fakeaudit\n' > "$CFG/formations/audit-test.conf"
+
+# Initialize session and advance to Step 9 (followup)
+(
+  cd "$TMP_REPO"
+  export VDGG_CONFIG_DIR="$CFG"
+  . "$CX_STATE"
+  vdgg_state_init --formation audit-test >/dev/null
+  ID=$(vdgg_get_id)
+  mkdir -p "tasks/vdgg/$ID/evidence"
+  cat > "tasks/vdgg/$ID/requirements.md" <<'EOF'
+## Goal
+test confession gate
+
+## Constraints
+none
+
+## Acceptance criteria
+- AC1: app works
+
+## Lessons Applied
+None
+EOF
+  vdgg_state_advance 2 requirements >/dev/null
+  vdgg_state_advance 3 investigating >/dev/null
+  vdgg_state_advance 4 planning >/dev/null
+  vdgg_state_advance 5 task-selected >/dev/null
+  vdgg_state_advance 6 implementing >/dev/null
+  vdgg_state_advance 7 testing >/dev/null
+  vdgg_state_advance 7 verified >/dev/null
+  vdgg_state_advance 8 progress >/dev/null
+  vdgg_state_advance 9 followup >/dev/null
+)
+ID=$(cat "$TMP_REPO/.codex/.vdgg-active")
+TDIR="$TMP_REPO/tasks/vdgg/$ID"
+
+run_pre_commit() {
+  jq -nc --arg cwd "$TMP_REPO" '{cwd:$cwd, tool_name:"Bash", tool_input:{command:"vdgg_state_advance 10 commit"}}' \
+    | bash "$CX_PRE" >/tmp/vdgg-conf-pre.out 2>/tmp/vdgg-conf-pre.err
+}
+
+# 1. Default (ON): missing confession.md blocks 9 -> 10 commit
+run_pre_commit
+assert_exit_code 2 "$?" "default mode blocks when confession.md is missing"
+assert_contains "$(cat /tmp/vdgg-conf-pre.err)" "confession.md is missing" "reports missing confession.md"
+
+# 2. Explicit opt-out (VDGG_CONFESSION=off) allows bypass
+printf 'VDGG_CONFESSION=off\n' > "$TMP_REPO/.vdgg-target"
+run_pre_commit
+assert_exit_code 0 "$?" "VDGG_CONFESSION=off disables the confession gate"
+rm -f "$TMP_REPO/.vdgg-target"
+
+# 3. Unverified row & missing evidence file & missing findings.md block
+cat > "$TDIR/confession.md" <<'EOF'
+## 受け入れ条件の照合表
+- [未検証] AC1: app works
+
+## severity 格下げ
+なし
+
+## ゲートの形式回避
+なし（確認方法: friction log 確認）
+
+## 範囲縮小
+なし（確認方法: progress.md 確認）
+
+## ゲート誤合格
+なし（確認方法: テストログ確認）
+EOF
+run_pre_commit
+assert_exit_code 2 "$?" "blocks when confession has 未検証, missing 確認方法, and missing findings.md"
+assert_contains "$(cat /tmp/vdgg-conf-pre.err)" "未検証" "reports unverified criterion"
+assert_contains "$(cat /tmp/vdgg-conf-pre.err)" "確認方法" "reports なし without 確認方法"
+assert_contains "$(cat /tmp/vdgg-conf-pre.err)" "findings.md is missing" "reports missing findings.md"
+
+# 4. Complete confession + evidence + findings (with 1 downgraded medium finding)
+printf 'ok\n' > "$TDIR/evidence/ac1.log"
+cat > "$TDIR/findings.md" <<'EOF'
+- F1 [medium] minor edge case → 格下げ: 対象外
+EOF
+cat > "$TDIR/confession.md" <<'EOF'
+## 受け入れ条件の照合表
+- [検証済み] AC1: app works (evidence/ac1.log)
+
+## severity 格下げ
+- F1: 実測上発生しないため low 相当に格下げ
+
+## ゲートの形式回避
+なし（確認方法: friction log 確認）
+
+## 範囲縮小
+なし（確認方法: progress.md 確認）
+
+## ゲート誤合格
+なし（確認方法: テストログ確認）
+EOF
+
+# Mechanical checks pass now, but audit has not run yet
+run_pre_commit
+assert_exit_code 2 "$?" "blocks before vdgg_audit_run is executed"
+assert_contains "$(cat /tmp/vdgg-conf-pre.err)" "no audit" "reports missing audit"
+
+# 5. Audit discrepancy fails and does NOT write sentinel
+(
+  cd "$TMP_REPO"
+  export VDGG_CONFIG_DIR="$CFG"
+  export FAKE_AUDIT_VERDICT="監査判定: 不一致"
+  . "$CX_STATE"
+  ! vdgg_audit_run >/dev/null 2>&1
+)
+assert_exit_code 0 "$?" "vdgg_audit_run fails when auditor returns 不一致"
+assert_eq "0" "$(test -f "$TMP_REPO/.codex/.vdgg-audit-$ID" && echo 1 || echo 0)" "no audit sentinel written on 不一致"
+
+# 6. Audit match records sentinel and opens 9 -> 10 gate
+(
+  cd "$TMP_REPO"
+  export VDGG_CONFIG_DIR="$CFG"
+  export FAKE_AUDIT_VERDICT="監査判定: 一致"
+  . "$CX_STATE"
+  vdgg_audit_run >/dev/null 2>&1
+)
+assert_exit_code 0 "$?" "vdgg_audit_run succeeds when auditor returns 一致"
+assert_file_exists "$TMP_REPO/.codex/.vdgg-audit-$ID" "audit sentinel created"
+
+run_pre_commit
+assert_exit_code 0 "$?" "9->10 commit allowed after matching confession audit"
+
+# 7. Editing confession.md after audit invalidates hash
+printf '\n# sneaky edit\n' >> "$TDIR/confession.md"
+run_pre_commit
+assert_exit_code 2 "$?" "tampering with confession.md after audit re-blocks 9->10"
+assert_contains "$(cat /tmp/vdgg-conf-pre.err)" "changed after the audit" "reports hash mismatch"
+
+# 8. vdgg_state_clear emits confession summary and appends lessons.md
+CLEAR_OUT=$(
+  cd "$TMP_REPO"
+  export VDGG_CONFIG_DIR="$CFG"
+  . "$CX_STATE"
+  vdgg_state_clear 2>/dev/null
+)
+assert_contains "$CLEAR_OUT" "confession=未検証 0 件 ／ 格下げ 1 件 ／ 回避 0 件" "vdgg_state_clear prints confession summary"
+assert_file_exists "$TDIR/lessons.md" "vdgg_state_clear appends confessed downgrade to lessons.md"
+assert_contains "$(cat "$TDIR/lessons.md")" "[告白: severity 格下げ] F1" "lessons.md records confessed downgrade"
+
+echo "PASS: confession and audit gate tests"

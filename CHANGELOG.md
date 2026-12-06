@@ -11,6 +11,13 @@ grouped by edition. Their histories are merged into this repository.
 
 ### Added
 
+- Pre-commit Confession & Independent Audit gate (default ON; opt-out via
+  `VDGG_CONFESSION=off`): ported from `feat/confession-step` into unified
+  `core/` and aligned with Step 9 (`followup`) -> Step 10 (`commit`). Adds
+  `vdgg_audit_run`, Formation `AUDIT` seat (`STEP_AUDIT_AI`), `confession.md`
+  mechanical checks, hash-bound audit sentinel, and `vdgg_state_clear`
+  summary/lessons carry-over. Tests: `tests/test-confession-gate.sh`.
+
 - Content Guard (`core/vdgg-guard.sh`): single-process `awk` content scanner
   shared across all editions via `core/vdgg-evidence.sh`. Scans patch added
   lines during `vdgg_patch_apply` (warn by default) and Bash commands in
