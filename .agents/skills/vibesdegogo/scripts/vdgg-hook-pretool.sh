@@ -524,6 +524,18 @@ case "$PHASE" in
         block "No code edits after verification; only progress and configured version files may be edited in phase ${PHASE}."
       done < <(changed_files)
     fi
+    # Pre-commit confession & audit gate (opt-in via VDGG_CONFESSION=on).
+    if [ "$TOOL_NAME" = "Bash" ] && [ "$PHASE" = "followup" ] \
+      && printf '%s' "$COMMAND" | tr -d "\"'" | grep -qE 'vdgg_state_(advance|loop|write)[[:space:]]+10[[:space:]]+commit([^[:alnum:]_-]|$)' \
+      && _vdgg_ev_confession_enabled "$CWD"; then
+      if ! CONF_PROBLEMS=$(_vdgg_ev_check_confession "$CWD/tasks/vdgg/${VDGG_ID}" "$CWD/.codex/.vdgg-friction-${VDGG_ID}"); then
+        block "Confession gate (VDGG_CONFESSION=on) is not complete:
+${CONF_PROBLEMS}"
+      fi
+      if ! AUDIT_PROBLEMS=$(_vdgg_ev_check_audit "$CWD/.codex/.vdgg-audit-${VDGG_ID}" "$CWD/tasks/vdgg/${VDGG_ID}/confession.md"); then
+        block "Confession audit (VDGG_CONFESSION=on): ${AUDIT_PROBLEMS}"
+      fi
+    fi
     # branch-pr workflow forbids committing or pushing directly on the base branch.
     if [ "$TOOL_NAME" = "Bash" ] && [ "$PHASE" = "commit" ]; then
       WF=branch-pr; BB=""

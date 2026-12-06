@@ -322,6 +322,7 @@ assert_contains "$(cat /tmp/vdgg-loop-test2.out)" "added=2, pending=2" "followup
 STATUS=$(run_loop2 followups)
 assert_exit_code 0 "$STATUS" "followups re-run succeeds"
 assert_contains "$(cat /tmp/vdgg-loop-test2.out)" "added=0, pending=2" "followups deduplicates already-collected entries"
+printf 'VDGG_CONFESSION=off\n' > "$BOX2/.vdgg-target"
 STATUS=$(run_loop2 advance 10 commit)
 assert_exit_code 0 "$STATUS" "advance 10 commit ok"
 STATUS=$(run_loop2 loop 6 implementing)
