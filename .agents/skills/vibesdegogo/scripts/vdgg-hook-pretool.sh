@@ -1,6 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 
+# Bypass hooks when running as an external review/executor seat.
+[ "${VDGG_HOOK_BYPASS:-0}" = "1" ] && exit 0
+
 # `git commit` を単語として捉えるパターン。commit guard の 3 箇所が
 # 同じ判定を共有するため、ここ 1 箇所で定義する。
 GIT_COMMIT_PATTERN='(^|[^a-zA-Z0-9_-])git[[:space:]]+commit($|[[:space:]])'

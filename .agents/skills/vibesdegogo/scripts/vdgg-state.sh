@@ -311,6 +311,7 @@ _vdgg_check_step_transition() {
   fi
   if [ "$current" -eq 8 ] && [ "$next" -eq 5 ]; then return 0; fi
   if [ "$current" -eq 7 ] && [ "$next" -eq 6 ]; then return 0; fi
+  if [ "$current" -eq 9 ] && [ "$next" -eq 6 ]; then return 0; fi
   echo "vdgg-state: invalid or blocked state transition" >&2
   return 1
 }
@@ -319,23 +320,28 @@ vdgg_get_id() {
   _vdgg_get_active_id
 }
 
-# Append VibesDeGoGo!'s own sidecar patterns to the project .gitignore if it
-# exists and doesn't already contain them. Idempotent (uses a marker comment).
-# Skips silently when no .gitignore is present (we don't create one).
+# Append VibesDeGoGo!'s own sidecar patterns to the repository's local
+# .git/info/exclude so the tracked .gitignore is never dirtied. Idempotent
+# (uses a marker comment). Skips silently outside a git repository.
 # This prevents Step 9 from being blocked by surprise untracked .codex/ files
 # at commit time.
 _vdgg_ensure_gitignore() {
-  local gitignore="${VDGG_CWD}/.gitignore"
-  [ -f "$gitignore" ] || return 0
-  if grep -qF '# Codex / VibesDeGoGo!' "$gitignore"; then
+  local exclude
+  exclude=$(git -C "${VDGG_CWD}" rev-parse --git-path info/exclude 2>/dev/null) || return 0
+  case "$exclude" in
+    /*) ;;
+    *) exclude="${VDGG_CWD}/${exclude}" ;;
+  esac
+  if [ -f "$exclude" ] && grep -qF '# Codex / VibesDeGoGo!' "$exclude"; then
     return 0
   fi
-  cat >> "$gitignore" <<'EOF'
+  mkdir -p "$(dirname "$exclude")" || return 0
+  cat >> "$exclude" <<'EOF'
 
 # Codex / VibesDeGoGo!
 .codex/.vdgg-*
 EOF
-  echo "vdgg-state: appended VibesDeGoGo! patterns to ${gitignore}" >&2
+  echo "vdgg-state: appended VibesDeGoGo! patterns to ${exclude}" >&2
 }
 
 # Canonical VDGG sidecar predicate — see the CC edition for full rationale.
@@ -1057,7 +1063,7 @@ vdgg_state_write() {
   [[ "$new_step" =~ ^[0-9]+$ ]] || { echo "vdgg-state: invalid step" >&2; return 1; }
   case "$new_phase" in
     declare|requirements|investigating|planning|task-selected|implementing|testing|reflection|verified|progress|commit) ;;
-    *) echo "vdgg-state: invalid phase" >&2; return 1 ;;
+    *) echo "vdgg-state: invalid phase '${new_phase}' (expected: declare|requirements|investigating|planning|task-selected|implementing|testing|reflection|verified|progress|commit)" >&2; return 1 ;;
   esac
   [[ "$new_loop_count" =~ ^[0-9]+$ ]] || { echo "vdgg-state: invalid loop" >&2; return 1; }
 

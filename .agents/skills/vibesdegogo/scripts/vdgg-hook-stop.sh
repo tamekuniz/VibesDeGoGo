@@ -1,6 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 
+# Bypass hooks when running as an external review/executor seat.
+if [ "${VDGG_HOOK_BYPASS:-0}" = "1" ]; then
+  printf '{}\n'
+  exit 0
+fi
+
 INPUT=$(cat)
 
 if ! command -v jq >/dev/null 2>&1; then

@@ -39,3 +39,8 @@ STATUS=$(run_hook '{"cwd":"'"$TMPDIR_VDGG"'","last_assistant_message":"done"}')
 assert_exit_code 0 "$STATUS" "active workflow stop returns a continuation decision"
 STOP_DECISION=$(cat /tmp/vdgg-test-stop.out)
 assert_contains "$STOP_DECISION" '"decision": "block"' "active workflow cannot stop silently"
+
+STATUS=$(VDGG_HOOK_BYPASS=1 run_hook '{"cwd":"'"$TMPDIR_VDGG"'","last_assistant_message":"done"}')
+assert_exit_code 0 "$STATUS" "VDGG_HOOK_BYPASS=1 allows stop hook to pass through"
+BYPASS_DECISION=$(cat /tmp/vdgg-test-stop.out)
+assert_eq "{}" "$BYPASS_DECISION" "VDGG_HOOK_BYPASS=1 returns empty allow JSON"

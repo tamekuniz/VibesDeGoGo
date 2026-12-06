@@ -64,7 +64,7 @@
 # that notices when gates were skipped.
 set -u
 
-ROOT="${VDGG_LM_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+ROOT="${VDGG_LM_ROOT:-${VDGG_CWD:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}}"
 SIDE="$ROOT/.codex"
 ID="$(cat "$SIDE/.vdgg-active" 2>/dev/null || true)"
 STATE="$SIDE/.vdgg-state-$ID"
@@ -314,16 +314,36 @@ vdgg_lm_loop_count() {
 
 # Extract criteria and their proving commands. $1 = requirements file,
 # $VDGG_A_OUT (ENVIRON) = output dir. Writes txt.<i>, cmd.<i> and count.
+# Supports both `### ` subheading criteria (e.g. `### AC-1: ...`) and bullet /
+# numbered list criteria (`- `, `* `, `1. `, `1) `). When any `### ` heading
+# appears under "## Acceptance criteria", headings define criteria so nested
+# bullets under a heading stay part of its description rather than splitting
+# into separate criteria.
 vdgg_lm_acceptance_extract() { # req_file
     awk '
-        BEGIN { outdir = ENVIRON["VDGG_A_OUT"]; insec = 0; n = 0; infence = 0 }
+        BEGIN { outdir = ENVIRON["VDGG_A_OUT"]; insec = 0; n = 0; infence = 0; has_h3 = 0 }
+        NR == FNR {
+            if (/^## Acceptance criteria[ \t]*$/) { insec = 1; next }
+            if (insec && /^## /) { insec = 0 }
+            if (insec && /^###[ \t]+/) { has_h3 = 1 }
+            next
+        }
+        FNR == 1 { insec = 0 }
         /^## Acceptance criteria[ \t]*$/ { insec = 1; next }
         insec && /^## / { insec = 0 }
         !insec { next }
         infence == 1 && /^[ \t]*```[ \t]*$/ { infence = 0; next }
         infence == 1 { print > (outdir "/cmd." n); fenced[n] = 1; next }
         /^[ \t]*```(bash|sh)[ \t]*$/ { if (n > 0 && !fenced[n]) infence = 1; next }
-        /^[-*][ \t]+/ || /^[0-9]+[.)][ \t]+/ {
+        has_h3 && /^###[ \t]+/ {
+            n++
+            t = $0
+            sub(/^###[ \t]+/, "", t)
+            gsub(/\t/, " ", t)
+            print t > (outdir "/txt." n)
+            next
+        }
+        !has_h3 && (/^[-*][ \t]+/ || /^[0-9]+[.)][ \t]+/) {
             n++
             t = $0
             sub(/^[-*][ \t]+/, "", t)
@@ -333,7 +353,42 @@ vdgg_lm_acceptance_extract() { # req_file
             next
         }
         END { print n > (outdir "/count") }
-    ' "$1"
+    ' "$1" "$1"
+}
+
+# Pre-freeze validation: ensure requirements.md has parseable acceptance
+# criteria with proving bash/sh fences before freezing at Step 3.
+vdgg_lm_acceptance_preflight() {
+    local req="$TASKS/requirements.md" dir count i problems
+    [ -f "$req" ] || return 0
+    [ ! -f "$SIDE/.vdgg-requirements-$ID.sha256" ] || return 0
+    dir=$(mktemp -d "${TMPDIR:-/tmp}/vdgg-acceptance-pre.XXXXXX") || return 1
+    VDGG_A_OUT="$dir" vdgg_lm_acceptance_extract "$req"
+    count=$(cat "$dir/count" 2>/dev/null)
+    case "$count" in ''|*[!0-9]*) count=0 ;; esac
+    if [ "$count" -lt 1 ]; then
+        cat >&2 <<MSG
+vdgg-loop: cannot freeze $req — 0 acceptance criteria extracted under "## Acceptance criteria".
+  Use bullet items (\`- ...\`), numbered items (\`1. ...\`), or \`### \` subheadings (\`### AC-1: ...\`), each followed by a \`\`\`bash fence.
+MSG
+        rm -rf "$dir"
+        return 1
+    fi
+    problems=""
+    i=1
+    while [ "$i" -le "$count" ]; do
+        if [ ! -s "$dir/cmd.$i" ]; then
+            problems="${problems}  criterion ${i}: $(cat "$dir/txt.$i" 2>/dev/null) -- no bash command fence\n"
+        fi
+        i=$((i + 1))
+    done
+    if [ -n "$problems" ]; then
+        printf 'vdgg-loop: cannot freeze %s — every acceptance criterion must carry a ```bash fence:\n%b' "$req" "$problems" >&2
+        rm -rf "$dir"
+        return 1
+    fi
+    rm -rf "$dir"
+    return 0
 }
 
 vdgg_lm_cmd_acceptance() {
@@ -373,7 +428,7 @@ vdgg_lm_cmd_acceptance() {
         "$ID" "$loop" "$sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$rep"
     i=1
     while [ "$i" -le "$count" ]; do
-        if bash -c "$(cat "$dir/cmd.$i")" >"$dir/out.$i" 2>&1; then
+        if (cd "$ROOT" && bash -c "$(cat "$dir/cmd.$i")") >"$dir/out.$i" 2>&1; then
             rc=0
         else
             rc=$?
@@ -702,6 +757,9 @@ vdgg_lm_cmd_advance() {
     need_session
     vdgg_lm_freeze_gate || exit 1
     vdgg_lm_interventions_gate || exit 1
+    if [ "$step" = "3" ] && [ "$phase" = "investigating" ]; then
+        vdgg_lm_acceptance_preflight || exit 1
+    fi
     if [ "$step" = "5" ] && [ "$phase" = "task-selected" ]; then
         vdgg_lm_plan_gate || exit 1
     fi

@@ -39,6 +39,7 @@ state は作業リポジトリの `.codex/` に書かれる。現在地は `vdgg
 
 - **plugin 注入が無い**: LM Studio のプラグインは毎 user メッセージへ `[Step ...]` ブロックを前置するが、この宿主には無い。現在 Step の詳細は `vdgg-loop.sh status` と `.codex/` 配の state ファイル直読みで得る。Step 0–9 の定義は宿主側の VDGG スキル（`vibesdegogo` / `vibesdegogo-pi`、無ければ `$VDGG_REPO/skills/vibesdegogo/SKILL.md` の該当 Step 節）を参照する。
 - **hook は宿主で強制する**: Claude Code / ClaudeQwen では hook が系統2つ — Legacy セッション（`.claude` state）は vdgg-hook-* が、本フロー（`.codex` state）は `~/.agents` 側の vdgg-hook-* が強制する（settings に配線済み）。Antigravity の vdgg-agy-* hooks・pi の vdgg.mjs 拡張・Codex の vdgg-hook-* も同じ `.codex/` state へ Codex 版の証拠ゲートを overlay する。同一セッションで Legacy の `vdgg_state_init`（.claude 側）を二重に起動しない — 状態機械が分岐する。
+- **外部レビュー席での `claude -p` 呼び出し**: 同一リポジトリ内で `claude -p` を外部レビュー席として直接呼ぶ場合は `VDGG_HOOK_BYPASS=1 claude -p --safe-mode ... < prompt.txt`（引数渡しなら `< /dev/null`）を付ける（Stop hook による `[Intentional Stop]` 上書き・MCP/plugin 全起動による遅延・stdin EOF 待ちによるタイムアウトを防ぐ）。
 
 ## Formation
 

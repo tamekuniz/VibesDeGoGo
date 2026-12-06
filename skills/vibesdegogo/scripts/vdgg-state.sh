@@ -362,25 +362,30 @@ _vdgg_rm_session_sidecars() {
     _vdgg_rm_dir_glob "${VDGG_STATE_DIR}" '.vdgg-task-baseline-*'
 }
 
-# Append VibesDeGoGo!'s own sidecar patterns to the project .gitignore if it
-# exists and doesn't already contain them. Idempotent (uses a marker comment).
-# Skips silently when no .gitignore is present (we don't create one).
+# Append VibesDeGoGo!'s own sidecar patterns to the repository's local
+# .git/info/exclude so the tracked .gitignore is never dirtied. Idempotent
+# (uses a marker comment). Skips silently outside a git repository.
 # This prevents Step 9 from being blocked by surprise untracked .claude/ files
 # at commit time.
 _vdgg_ensure_gitignore() {
-    local gitignore="${VDGG_CWD}/.gitignore"
-    [ -f "$gitignore" ] || return 0
-    if grep -qF '# Claude Code / VibesDeGoGo!' "$gitignore"; then
+    local exclude
+    exclude=$(git -C "${VDGG_CWD}" rev-parse --git-path info/exclude 2>/dev/null) || return 0
+    case "$exclude" in
+        /*) ;;
+        *) exclude="${VDGG_CWD}/${exclude}" ;;
+    esac
+    if [ -f "$exclude" ] && grep -qF '# Claude Code / VibesDeGoGo!' "$exclude"; then
         return 0
     fi
+    mkdir -p "$(dirname "$exclude")" || return 0
     # One glob covers every sidecar type (state, active, error, sentinels, and
     # any future .vdgg-* files) so new types never need a second update here.
-    cat >> "$gitignore" <<'EOF'
+    cat >> "$exclude" <<'EOF'
 
 # Claude Code / VibesDeGoGo!
 .claude/.vdgg-*
 EOF
-    echo "vdgg-state: appended VibesDeGoGo! patterns to ${gitignore}" >&2
+    echo "vdgg-state: appended VibesDeGoGo! patterns to ${exclude}" >&2
 }
 
 # Return 0 if $1 (repo-relative path) is one of VibesDeGoGo!'s own workflow
@@ -453,6 +458,10 @@ _vdgg_check_step_transition() {
     fi
     # testing(7) -> implementing(6): retry through reflection.
     if [ "$current" -eq 7 ] && [ "$next" -eq 6 ]; then
+        return 0
+    fi
+    # commit(9) -> implementing(6): user-requested rework loop.
+    if [ "$current" -eq 9 ] && [ "$next" -eq 6 ]; then
         return 0
     fi
 
@@ -1209,7 +1218,7 @@ vdgg_state_write() {
     case "$new_phase" in
         declare|requirements|investigating|planning|task-selected|implementing|testing|reflection|verified|progress|commit) ;;
         *)
-            echo "vdgg-state: invalid or blocked state transition" >&2
+            echo "vdgg-state: invalid phase '${new_phase}' (expected: declare|requirements|investigating|planning|task-selected|implementing|testing|reflection|verified|progress|commit)" >&2
             return 1
             ;;
     esac
