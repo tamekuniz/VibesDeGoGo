@@ -736,12 +736,15 @@ case "$PHASE" in
         fi
         ;;
 
-    verified|progress|commit)
-        # No code edits after verification; only progress/version metadata may change.
+    verified|progress|followup|commit)
+        # No code edits after verification; only progress/followup/version metadata may change.
         if [ -n "${FILE_PATH:-}" ]; then
-            if { [ "$PHASE" = "progress" ] || [ "$PHASE" = "commit" ]; } && [ -n "$FILE_PATH" ]; then
-                # progress.md remains editable for validation and commit notes.
-                if [[ "$FILE_PATH" == "${TASKS_DIR}/progress.md" ]]; then
+            if { [ "$PHASE" = "progress" ] || [ "$PHASE" = "followup" ] || [ "$PHASE" = "commit" ]; } && [ -n "$FILE_PATH" ]; then
+                # progress.md and shared followups.md remain editable for validation, followup triage, and commit notes.
+                if [[ "$FILE_PATH" == "${TASKS_DIR}/progress.md" ]] \
+                    || [[ "$FILE_PATH" == "$CWD/tasks/vdgg/followups.md" ]] \
+                    || [[ "$FILE_PATH" == "tasks/vdgg/followups.md" ]] \
+                    || { [ "$PHASE" = "followup" ] && [[ "$FILE_PATH" == "${TASKS_DIR}/"* ]]; }; then
                     exit 0
                 fi
                 # Version files explicitly configured in `.vdgg-target` are allowed.

@@ -307,9 +307,24 @@ STATUS=$(run_loop2 advance 7 verified)
 assert_exit_code 0 "$STATUS" "advance 7 verified passes with ### heading acceptance verdict"
 STATUS=$(run_loop2 advance 8 progress)
 assert_exit_code 0 "$STATUS" "advance 8 progress ok"
-STATUS=$(run_loop2 advance 9 commit)
-assert_exit_code 0 "$STATUS" "advance 9 commit ok"
+STATUS=$(run_loop2 advance 9 followup)
+assert_exit_code 0 "$STATUS" "advance 9 followup ok"
+# followups command collects from tasks/vdgg/*/followup*.md and deduplicates on re-run
+mkdir -p "$BOX2/tasks/vdgg/20260101-0000-old1"
+cat > "$BOX2/tasks/vdgg/20260101-0000-old1/followup-r0.md" <<'EOF'
+# Followups
+1. severity=low — tidy helper
+- second item
+EOF
+STATUS=$(run_loop2 followups)
+assert_exit_code 0 "$STATUS" "followups collect succeeds"
+assert_contains "$(cat /tmp/vdgg-loop-test2.out)" "added=2, pending=2" "followups collects 2 entries"
+STATUS=$(run_loop2 followups)
+assert_exit_code 0 "$STATUS" "followups re-run succeeds"
+assert_contains "$(cat /tmp/vdgg-loop-test2.out)" "added=0, pending=2" "followups deduplicates already-collected entries"
+STATUS=$(run_loop2 advance 10 commit)
+assert_exit_code 0 "$STATUS" "advance 10 commit ok"
 STATUS=$(run_loop2 loop 6 implementing)
-assert_exit_code 0 "$STATUS" "loop 6 implementing from step 9 (commit) succeeds"
+assert_exit_code 0 "$STATUS" "loop 6 implementing from step 10 (commit) succeeds"
 
 echo "lmstudio-loop: all checks passed"

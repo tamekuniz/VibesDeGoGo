@@ -258,7 +258,8 @@ _vdgg_preserve_field() {
 }
 
 # Step continuity check.
-# Allowed: +0, +1, 8->5 for selecting the next task, and 7->6 for retry loops.
+# Allowed: +0, +1, 8->5 / 9->5 for selecting the next/followup task,
+# 7->6 for retry loops, and 10->6 for user-requested rework.
 _vdgg_check_step_transition() {
     local current="$1"
     local next="$2"
@@ -271,16 +272,16 @@ _vdgg_check_step_transition() {
     if [ "$next" -eq "$current" ] || [ "$next" -eq $((current + 1)) ]; then
         return 0
     fi
-    # progress(8) -> task-selected(5): continue with remaining tasks.
-    if [ "$current" -eq 8 ] && [ "$next" -eq 5 ]; then
+    # progress(8) or followup(9) -> task-selected(5): continue with remaining or followup tasks.
+    if { [ "$current" -eq 8 ] || [ "$current" -eq 9 ]; } && [ "$next" -eq 5 ]; then
         return 0
     fi
     # testing(7) -> implementing(6): retry through reflection.
     if [ "$current" -eq 7 ] && [ "$next" -eq 6 ]; then
         return 0
     fi
-    # commit(9) -> implementing(6): user-requested rework loop.
-    if [ "$current" -eq 9 ] && [ "$next" -eq 6 ]; then
+    # commit(10) -> implementing(6): user-requested rework loop.
+    if [ "$current" -eq 10 ] && [ "$next" -eq 6 ]; then
         return 0
     fi
 
@@ -295,7 +296,7 @@ _vdgg_check_step_transition() {
 _vdgg_formation_keys() {
   printf '%s\n' \
     STEP_0_AI STEP_1_AI STEP_2_AI STEP_3_AI STEP_4_AI STEP_4R_AI STEP_5_AI \
-    STEP_6_AI STEP_6R_AI STEP_7_AI STEP_8_AI STEP_9_AI STEP_0_GRILL_AI STEP_SUB_AI \
+    STEP_6_AI STEP_6R_AI STEP_7_AI STEP_8_AI STEP_9_AI STEP_10_AI STEP_0_GRILL_AI STEP_SUB_AI \
     MAGI_MELCHIOR_AI MAGI_BALTHASAR_AI MAGI_CASPER_AI
 }
 
@@ -305,7 +306,7 @@ _vdgg_name_is_safe() {
 
 _vdgg_step_key_is_valid() {
   case "$1" in
-    STEP_0_AI|STEP_1_AI|STEP_2_AI|STEP_3_AI|STEP_4_AI|STEP_4R_AI|STEP_5_AI|STEP_6_AI|STEP_6R_AI|STEP_7_AI|STEP_8_AI|STEP_9_AI|STEP_0_GRILL_AI|STEP_SUB_AI) return 0 ;;
+    STEP_0_AI|STEP_1_AI|STEP_2_AI|STEP_3_AI|STEP_4_AI|STEP_4R_AI|STEP_5_AI|STEP_6_AI|STEP_6R_AI|STEP_7_AI|STEP_8_AI|STEP_9_AI|STEP_10_AI|STEP_0_GRILL_AI|STEP_SUB_AI) return 0 ;;
     MAGI_MELCHIOR_AI|MAGI_BALTHASAR_AI|MAGI_CASPER_AI) return 0 ;;
     *) return 1 ;;
   esac
@@ -344,6 +345,7 @@ _vdgg_seat_to_key() {
     7) echo STEP_7_AI ;;
     8) echo STEP_8_AI ;;
     9) echo STEP_9_AI ;;
+    10) echo STEP_10_AI ;;
     0G|0g|[Gg][Rr][Ii][Ll][Ll]) echo STEP_0_GRILL_AI ;;
     # SUB: the model for in-process subagents a step launches (the Step 6-R
     # researcher, simplify's angle finders). Outside the "*" wildcard.
@@ -1036,9 +1038,9 @@ vdgg_state_write() {
     # same-step transition move into an arbitrary phase name that no pretool
     # case arm matches, silently disabling every edit/commit/test guard.
     case "$new_phase" in
-        declare|requirements|investigating|planning|task-selected|implementing|testing|reflection|verified|progress|commit) ;;
+        declare|requirements|investigating|planning|task-selected|implementing|testing|reflection|verified|progress|followup|commit) ;;
         *)
-            echo "vdgg-state: invalid phase '${new_phase}' (expected: declare|requirements|investigating|planning|task-selected|implementing|testing|reflection|verified|progress|commit)" >&2
+            echo "vdgg-state: invalid phase '${new_phase}' (expected: declare|requirements|investigating|planning|task-selected|implementing|testing|reflection|verified|progress|followup|commit)" >&2
             return 1
             ;;
     esac

@@ -1,6 +1,6 @@
 ---
 name: vibesdegogolmstudio
-description: LM Studio（Bionic）上でVibesDeGoGoのStep 0–9を実行する。実装・修正・検証タスク用。
+description: LM Studio（Bionic）上でVibesDeGoGoのStep 0–10を実行する。実装・修正・検証タスク用。
 ---
 
 # VibesDeGoGo! for LM Studio
@@ -17,7 +17,7 @@ LM Studio プラグイン（`lmstudio/plugin/`）が各 user メッセージ先�
 ## Formation: ClaudeQwen パターン
 
 既定の参考 formation は `qwenclaude-local`（Step 7 レビューのみ `gemma-review` へ委譲、他はすべて `primary` = LM Studio ローカルモデル）:
-`0, 0G, 1–6, 6R, 8, 9: primary` / `7: gemma-review`
+`0, 0G, 1–6, 6R, 8, 9, 10: primary` / `7: gemma-review`
 
 - 軽量化は `[qwen-lite]` 等の swap-in を使用。Formation 未指定なら全席 primary（Step 7 は `.vdgg-target` の `REVIEW_COMMAND`）。
 
@@ -31,6 +31,7 @@ VDGG 内の審議は **MAGI**（`zmagi` / 旧 `magi`）を明示選択し、Step
 
 - `advance <step> <phase>` / `loop <step> <phase>` — ゲート検査（freeze → 介入 → step7 verified なら acceptance → step6 loop なら stuck）通過後に遷移＋beat。
 - `beat` / `status` — 心拍記録 / パルスカード＋各ゲート一覧。
+- `followups [collect|list]` — Step 9 用。`tasks/vdgg/*/followup*.md` の未回収項目を `tasks/vdgg/followups.md` へ重複排除して集約し、未対応一覧を表示。有効項目は `todo.md` へ追加して `advance 5 task-selected` で掃討し、0 件（またはスキップ承認）で `advance 10 commit` へ進む。
 - `freeze-check` / `freeze-restore` / `freeze-refreeze` — `advance 3 investigating` で `requirements.md` を初回凍結。以後の変更は restore か合意済み refreeze（`[Intentional Stop]`＋`progress.md` 記録）まで全遷移ブロック。
 - `interventions` — `interventions.md` の `## I-<id>` 未消化一覧。`progress.md` に `### Intervention: <id>` で対応方針を書くまで遷移不可。
 - `acceptance` — `requirements.md` の `## Acceptance criteria` 各項目（`- ` / `* ` / `1. ` / `1) ` / `### ` 見出し）に付いた ```bash（または ```sh）コマンドを実行し、`review/acceptance-<loop>.md` と判定 sidecar を出力。初回凍結時に抽出件数 >= 1 とフェンス有無を事前検証。`advance 7 verified` は現 loop のクリーン判定＋requirements の sha256 一致を要求（実装者とは別文脈・サブエージェントでの実行推奨）。
