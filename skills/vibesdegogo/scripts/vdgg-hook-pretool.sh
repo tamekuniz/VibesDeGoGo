@@ -160,6 +160,31 @@ _vdgg_unarmed_exit() {
 # Active file stores the current VibesDeGoGo! id.
 ACTIVE_FILE="$CWD/.claude/.vdgg-active"
 if [ ! -f "$ACTIVE_FILE" ]; then
+    # When running `/vdgg` on Claude Code, state lives under `.codex/`.
+    # Record Read/Grep/Glob/LS paths into `.codex/.vdgg-read-{id}` during
+    # investigating so Claude's native Read tool counts as Step 3 evidence.
+    if [ -f "$CWD/.codex/.vdgg-active" ]; then
+        _CODEX_ID=$(cat "$CWD/.codex/.vdgg-active" 2>/dev/null || true)
+        _CODEX_STATE="$CWD/.codex/.vdgg-state-${_CODEX_ID}"
+        if [ -n "$_CODEX_ID" ] && [ -f "$_CODEX_STATE" ]; then
+            _CODEX_PHASE=$(grep '^phase=' "$_CODEX_STATE" 2>/dev/null | head -1 | cut -d= -f2- || true)
+            _VDGG_HOOK_DIR=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
+            if [ "$_CODEX_PHASE" = "investigating" ] && [ -f "${_VDGG_HOOK_DIR}/vdgg-evidence.sh" ]; then
+                . "${_VDGG_HOOK_DIR}/vdgg-evidence.sh"
+                _CODEX_RLOG="$CWD/.codex/.vdgg-read-${_CODEX_ID}"
+                case "$TOOL_NAME" in
+                    Read|NotebookRead)
+                        echo "$INPUT" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' \
+                            | _vdgg_ev_record_reads "$_CODEX_RLOG" "$CWD" || true
+                        ;;
+                    Grep|Glob|LS)
+                        echo "$INPUT" | jq -r '.tool_input.path // empty' \
+                            | _vdgg_ev_record_reads "$_CODEX_RLOG" "$CWD" || true
+                        ;;
+                esac
+            fi
+        fi
+    fi
     _vdgg_unarmed_exit
 fi
 
