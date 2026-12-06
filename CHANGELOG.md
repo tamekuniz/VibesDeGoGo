@@ -11,6 +11,15 @@ grouped by edition. Their histories are merged into this repository.
 
 ### Added
 
+- Context Refresh Compaction (`core/vdgg-compaction.sh`, `vdgg-loop.sh compaction [check|ack]`):
+  when `loop_count` reaches `VDGG_COMPACTION_MIN_LOOP` (default 3), prompts
+  writing `tasks/vdgg/{id}/compaction.md` (5 headings), pausing with
+  `[Intentional Stop]` for `/compact` or a fresh session, and acknowledging
+  refresh with `compaction ack` so the session resumes cleanly instead of
+  appending redundant recaps onto dirty history. Surfaced in Antigravity
+  `vdgg-agy-preinvocation.sh` only when a refresh is due. Tests:
+  `tests/test-compaction.sh`.
+
 - Pre-commit Confession & Independent Audit gate (default ON; opt-out via
   `VDGG_CONFESSION=off`): ported from `feat/confession-step` into unified
   `core/` and aligned with Step 9 (`followup`) -> Step 10 (`commit`). Adds
