@@ -576,10 +576,10 @@ Write `tasks/vdgg/{id}/investigation-r{loop}.md` and update `progress.md` with:
 
 1. Root Cause Investigation.
 2. Pattern Analysis.
-3. Hypothesis: exactly one hypothesis.
-4. Implementation plan: exactly one fix.
+3. Hypothesis: exactly one hypothesis (for test failures); for review-only fixes, list each targeted finding's root cause.
+4. Implementation plan: exactly one fix for test-failure debugging, or up to 3 independent/closely related review findings per loop (never bundle unbounded changes).
 
-When the loop was triggered by review or simplify findings rather than a test failure, this can be lightweight: write `investigation-r{loop}.md` directly from the review findings (classification plus the one fix) instead of opening a new deep root-cause investigation.
+When the loop was triggered by review or simplify findings rather than a test failure, this can be lightweight: write `investigation-r{loop}.md` directly from the review findings (classification plus up to 3 fixes) instead of opening a new deep root-cause investigation.
 
 Return to implementation:
 

@@ -1,7 +1,7 @@
 ---
 name: "VibesDeGoGo!"
 description: "A state-and-hook workflow for Claude Code that keeps coding agents moving until done while stopping only before constraint violations. VDGG Legacy — the hook-enforced original; triggered by \"VDGG Legacy\" or `/vibesdegogo`. Plain \"VDGG\" launches the `vdgg` wrapper skill instead."
-version: 1.0.2
+version: 1.0.3
 ---
 
 # VibesDeGoGo!
@@ -557,8 +557,9 @@ Single-pass external Step 7 review is prohibited. The reviewer must inspect the 
 
 - Default lens set is `correctness`, `security`, `contract`, `simplification`, `altitude`. Small diffs (< 200 LOC, 1–2 files) may drop to any 3 of those. Large or contract-touching diffs (> 500 LOC, or auth/persistence/concurrency) must use 5.
 - The `simplify` skill's built-in Phase 1 already runs 4–5 parallel angle finders, so a simplify sentinel automatically carries `lens_count=4` (see the PostToolUse hook that writes the sentinel). No extra work needed when the reviewer is `simplify`.
-- For Formation Step 7 executor delegation, the HQ (this session) is responsible for invoking the executor `N` times with per-lens prompts and merging the results into one schema-conformant JSON. Set the merged output's top-level `lens_count` to `N`. A single 1-shot call to an external reviewer, even a capable one, is NOT enough — collapse to one call and the drift risk (a single model taking a shortcut) returns to the failure mode this layer exists to prevent.
-- When merging N single-lens outputs, dedup findings by `(file, line, summary)` if the same defect surfaces across lenses; keep the highest severity when they disagree.
+- For Formation Step 7 executor delegation, the HQ (this session) is responsible for invoking the executor `N` times in parallel with per-lens prompts (and across multiple models when available) so issues are surfaced up front rather than one-by-one across alternating rounds, then merging the results via `vdgg_review_merge --output <merged.json> <lens1.json> ...`. A single 1-shot call to an external reviewer, even a capable one, is NOT enough — collapse to one call and the drift risk (a single model taking a shortcut) returns to the failure mode this layer exists to prevent.
+- When merging N single-lens outputs (`vdgg_review_merge` automates this), dedup findings by `(file, line, summary)` if the same defect surfaces across lenses; keep the highest severity when they disagree.
+- Every reviewer prompt must ask the reviewer to think ahead (check neighboring edge cases and second-order effects of each fix, not just the first obvious line) and include concrete fix code (snippet or unified diff) whenever possible.
 
 ### Adversarial countersign for clean reviews (Layer 3)
 
@@ -643,7 +644,7 @@ When launching a subagent here or in the simplify review, run `vdgg_subagent_mod
 
 At the beginning of reflection, start a researcher subagent for root-cause investigation unless self-maintenance mode explicitly allows skipping it for a mechanical typo/path issue. When a Formation is selected and `vdgg_formation_resolve STEP_6R_AI` returns a non-`inline` AI, delegate this reflection pass to that executor via `vdgg_executor_run STEP_6R_AI <input-file> tasks/vdgg/{id}/investigation-r{loop_count}.md`.
 
-Lightweight branch: when reflection was triggered by review/simplify findings rather than a test failure, skip the researcher subagent — write `investigation-r{loop_count}.md` directly from the review findings (classify each finding, then state the one fix) instead. A test-failure-triggered reflection still requires the researcher subagent as above. Either way, `investigation-r{loop_count}.md` and `progress.md` must still be written; the hook checks apply the same regardless of which path produced them.
+Lightweight branch: when reflection was triggered by review/simplify findings rather than a test failure, skip the researcher subagent — write `investigation-r{loop_count}.md` directly from the review findings (classify each finding, then state the fix batch of up to 3 findings) instead. A test-failure-triggered reflection still requires the researcher subagent as above. Either way, `investigation-r{loop_count}.md` and `progress.md` must still be written; the hook checks apply the same regardless of which path produced them.
 
 Ground the investigation in the friction log, `.claude/.vdgg-friction-{id}` (format in `references/state_helpers.md`). Entering `reflection` prints this task's lines to stderr, so they are already in front of you; the file holds the rest. A `gate` value that repeats in `deny` lines is the rule the loop kept hitting: cite it, and when this reflection is delegated, include those lines in the executor's input. `gate` is a line number valid only in this session, so durable notes such as `lessons.md` name the rule instead. The log is a record, not a score.
 
@@ -657,13 +658,13 @@ Then append four items to `progress.md`:
 
 1. Root Cause Investigation.
 2. Pattern Analysis.
-3. Hypothesis: exactly one hypothesis.
-4. Implementation plan: exactly one fix.
+3. Hypothesis: exactly one hypothesis (for test failures); for review-only fixes, list each targeted finding's root cause.
+4. Implementation plan: exactly one fix for test-failure debugging, or up to 3 independent/closely related review findings per loop (never bundle unbounded changes).
 
 Forbidden in reflection:
 
 - skipping root-cause investigation,
-- trying multiple fixes at once,
+- bundling multiple speculative fixes for a test failure (or more than 3 review fixes in one loop),
 - patching symptoms without understanding cause,
 - going directly to `verified`,
 - editing implementation files.
