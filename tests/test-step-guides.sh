@@ -56,13 +56,16 @@ esac
 vdgg_state_loop 6 implementing >"$OUT_FILE" 2>"$ERR_FILE"
 assert_contains "$(cat "$ERR_FILE")" "[VDGG Guide WARNING] loop=2" "loop=2 emits Attack the Premise warning"
 
-# 3. testing emits guide; verified does not duplicate it.
+# 3. testing emits guide (including parallel multi-lens + fix code guidance); verified does not duplicate it.
 vdgg_state_advance 7 testing >"$OUT_FILE" 2>"$ERR_FILE"
 assert_contains "$(cat "$ERR_FILE")" "[VDGG Step Guide: testing]" "testing guide emitted"
+assert_contains "$(cat "$ERR_FILE")" "vdgg_review_merge" "testing guide names vdgg_review_merge"
+assert_contains "$(cat "$ERR_FILE")" "解決用コード" "testing guide requires concrete fix code"
 
-# 3b. reflection emits 06r-reflection.md and Attack-the-Premise warning when loop>=2.
+# 3b. reflection emits 06r-reflection.md (including up-to-3 review fixes rule) and Attack-the-Premise warning when loop>=2.
 vdgg_state_advance 6 reflection >"$OUT_FILE" 2>"$ERR_FILE"
 assert_contains "$(cat "$ERR_FILE")" "[VDGG Step Guide: reflection]" "reflection guide emitted"
+assert_contains "$(cat "$ERR_FILE")" "最大 3 件まで" "reflection guide states up-to-3 review fixes limit"
 assert_contains "$(cat "$ERR_FILE")" "[VDGG Guide WARNING] loop=2" "reflection at loop=2 emits Attack the Premise warning"
 vdgg_state_loop 6 implementing >/dev/null 2>&1
 vdgg_state_advance 7 testing >/dev/null 2>&1

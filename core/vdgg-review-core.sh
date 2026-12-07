@@ -590,3 +590,71 @@ vdgg_review_countersign() {
     _VDGG_WRITE_REVIEW_SENTINEL_AUTHORIZED=1 _vdgg_write_review_sentinel "$orig_hash" "$orig_lens" "clean" 1 1
 }
 
+# Merge N single-lens (or multi-model) Step 7 review JSON outputs into one
+# schema-conformant JSON file with aggregated `lens_count`, merged `coverage`
+# ("finding" wins over "ok" per hunk), and deduplicated `findings` by
+# (file, line, summary) keeping the highest severity (high > medium > low)
+# and the most detailed fix text.
+#
+# Usage:
+#   vdgg_review_merge --output <merged.json> <lens1.json> <lens2.json> [...]
+vdgg_review_merge() {
+    local output=""
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --output) output="${2:-}"; shift 2 ;;
+            --output=*) output="${1#--output=}"; shift ;;
+            --) shift; break ;;
+            *) break ;;
+        esac
+    done
+    [ -n "$output" ] || { echo "vdgg_review_merge: --output required" >&2; return 2; }
+    [ "$#" -ge 1 ] || { echo "vdgg_review_merge: at least one input JSON file is required" >&2; return 2; }
+    command -v jq >/dev/null 2>&1 || { echo "vdgg_review_merge: jq required" >&2; return 2; }
+
+    local f
+    for f in "$@"; do
+        [ -f "$f" ] || { echo "vdgg_review_merge: input file not found: $f" >&2; return 2; }
+        jq -e 'type == "object" and (.coverage | type == "array") and (.findings | type == "array")' "$f" >/dev/null 2>&1 || {
+            echo "vdgg_review_merge: invalid review JSON (requires object with coverage[] and findings[]): $f" >&2
+            return 1
+        }
+    done
+
+    local out_dir tmp_out
+    out_dir=$(dirname "$output")
+    mkdir -p "$out_dir"
+    tmp_out=$(mktemp "${TMPDIR:-/tmp}/vdgg-review-merge.XXXXXX")
+
+    if ! jq -s '
+        def sev_rank: if . == "high" then 3 elif . == "medium" then 2 else 1 end;
+        def cost_rank: if . == "high" then 3 elif . == "medium" then 2 else 1 end;
+        {
+          lens_count: (map((.lens_count // 1) | if (type == "number" and . >= 1) then . else 1 end) | add),
+          coverage: (
+            map(.coverage[])
+            | group_by([.file, .hunk_start, .hunk_lines])
+            | map(
+                .[0] as $first
+                | $first + {
+                    judgment: (if any(.[]; .judgment == "finding") then "finding" else "ok" end)
+                  }
+              )
+          ),
+          findings: (
+            map(.findings[])
+            | group_by([.file, .line, .summary])
+            | map(
+                sort_by(-(.severity | sev_rank), -((.fix // "") | length), -(.cost | cost_rank))
+                | .[0]
+              )
+          )
+        }
+    ' "$@" > "$tmp_out"; then
+        rm -f "$tmp_out"
+        echo "vdgg_review_merge: failed to merge review JSON inputs" >&2
+        return 1
+    fi
+    mv "$tmp_out" "$output"
+}
+

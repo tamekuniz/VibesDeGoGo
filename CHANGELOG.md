@@ -9,6 +9,32 @@ grouped by edition. Their histories are merged into this repository.
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-07
+
+### Added
+
+- Added `vdgg_review_merge --output <merged.json> <lens1.json> ...` in
+  `core/vdgg-review-core.sh` (with lazy-load wrapper in
+  `core/vdgg-state-core.sh`) to merge parallel multi-lens / multi-model Step 7
+  review JSONs with deduplicated findings (highest severity & most detailed
+  fix), merged hunk coverage, and summed `lens_count`.
+- Added regression and integration tests: `tests/test-review-merge.sh`,
+  `tests/test-exec-codex.sh`, and `tests/test-e2e-multitask.sh`.
+- Added repository development rules (`AGENTS.md`, `CLAUDE.md`) requiring tests
+  and full `bash tests/run-all.sh` verification for every change.
+
+### Changed
+
+- Updated Step 7 review guides (`core/guides/07-testing.md`,
+  `skills/vibesdegogo/SKILL.md`) to run parallel multi-model / multi-lens
+  reviews up front, anticipate neighboring edge cases and second-order effects,
+  and include concrete fix code whenever possible.
+- Updated Step 6-R reflection rules (`core/guides/06r-reflection.md`,
+  `skills/vibesdegogo/SKILL.md`, `.agents/skills/vibesdegogo/SKILL.md`) to allow
+  up to 3 independent/related review fixes per loop (while keeping test-failure
+  debugging at 1 hypothesis per loop) and require a 1-line progress update each
+  loop.
+
 ## [1.0.2] - 2026-12-07
 
 ### Fixed

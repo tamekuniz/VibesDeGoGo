@@ -105,6 +105,7 @@ _vdgg_review_gate_ready() { _vdgg_load_review_core && _vdgg_review_gate_ready "$
 _vdgg_write_review_sentinel() { _vdgg_load_review_core && _vdgg_write_review_sentinel "$@"; }
 vdgg_review_run() { _vdgg_load_review_core && vdgg_review_run "$@"; }
 vdgg_review_countersign() { _vdgg_load_review_core && vdgg_review_countersign "$@"; }
+vdgg_review_merge() { _vdgg_load_review_core && vdgg_review_merge "$@"; }
 
 _vdgg_task_allowlist_file_for_id() {
     local id="$1"
