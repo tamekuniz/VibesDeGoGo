@@ -159,6 +159,9 @@ TASKS_DIR="$CWD/tasks/vdgg/${VDGG_ID}"
 
 block() {
   echo "VibesDeGoGo! for Codex [${VDGG_ID}]: $1" >&2
+  # Same friction log line shape as the Claude edition; logging never changes the refusal.
+  printf 'deny phase=%s loop=%s tool=%s\n' "${PHASE:-}" "${LOOP_COUNT:-}" "${TOOL_NAME:-}" \
+    2>/dev/null >> "$CWD/.codex/.vdgg-friction-${VDGG_ID}" || true
   exit 2
 }
 

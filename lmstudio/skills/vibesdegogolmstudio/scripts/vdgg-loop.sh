@@ -20,6 +20,7 @@
 #   bash vdgg-loop.sh watch-tick               # pulse + watchlog + watchdog-AI consult
 #   bash vdgg-loop.sh status                   # one-screen session overview
 #   bash vdgg-loop.sh followups [collect|list] # collect/list pending follow-ups -> tasks/vdgg/followups.md
+#   bash vdgg-loop.sh followups done <text>    # mark the one pending follow-up containing <text> as [x]
 #   bash vdgg-loop.sh compaction [check|ack]   # context refresh directive/ack (compaction.md -> /compact)
 #   bash vdgg-loop.sh mine                     # lesson mining -> improvements/lesson-candidates.md
 #
@@ -780,13 +781,30 @@ vdgg_lm_cmd_mine() {
 # Collects bullet/numbered items from tasks/vdgg/*/followup*.md into
 # tasks/vdgg/followups.md as deduplicated `- [ ] [<session>] <item>` entries,
 # then prints the pending count and list. Works with or without an active session.
+# `done <text>` closes the single pending entry containing <text> (fixed string);
+# zero or several matches are refused so one call never closes the wrong item.
 vdgg_lm_cmd_followups() {
-    local mode="${1:-collect}"
+    local mode="${1:-collect}" match="${2:-}"
     local dir="$ROOT/tasks/vdgg"
     local out="$dir/followups.md"
-    local added=0 pending=0 f sid line item entry
+    local added=0 pending=0 f sid line item entry n
 
-    if [ "$mode" != "list" ]; then
+    if [ "$mode" = "done" ]; then
+        if [ -z "$match" ]; then
+            echo "vdgg-loop: followups done needs the text of one pending entry" >&2
+            return 1
+        fi
+        n=$(grep '^- \[ \] ' "$out" 2>/dev/null | grep -cF -- "$match" || true)
+        if [ "${n:-0}" -ne 1 ]; then
+            printf 'vdgg-loop: followups done: %s pending entries contain "%s"; give text that matches exactly one\n' "${n:-0}" "$match" >&2
+            grep '^- \[ \] ' "$out" 2>/dev/null >&2 || true
+            return 1
+        fi
+        VDGG_LM_MATCH="$match" awk '
+            !done && /^- \[ \] / && index($0, ENVIRON["VDGG_LM_MATCH"]) { sub(/^- \[ \] /, "- [x] "); done = 1 }
+            { print }
+        ' "$out" > "$out.tmp" && mv "$out.tmp" "$out"
+    elif [ "$mode" != "list" ]; then
         mkdir -p "$dir"
         if [ ! -f "$out" ]; then
             printf '# VDGG Follow-ups\n\n' > "$out"
@@ -987,7 +1005,7 @@ case "$cmd" in
     watch-status)    vdgg_lm_cmd_watch_status ;;
     watch-tick)      vdgg_lm_cmd_watch_tick ;;
     status)          vdgg_lm_cmd_status ;;
-    followups)       vdgg_lm_cmd_followups "${1:-collect}" ;;
+    followups)       vdgg_lm_cmd_followups "${1:-collect}" "${2:-}" ;;
     compaction)      vdgg_lm_cmd_compaction "${1:-check}" ;;
     mine)            vdgg_lm_cmd_mine ;;
     help|*)

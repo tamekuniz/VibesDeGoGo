@@ -306,7 +306,15 @@ _vdgg_check_step_transition() {
         return 0
     fi
 
-    echo "vdgg-state: invalid or blocked state transition" >&2
+    # Name the refused jump and the legal targets so the caller need not guess
+    # (e.g. 8 -> 10 must pass through 9 followup first).
+    local allowed="${current}, $((current + 1))"
+    case "$current" in
+        8|9) allowed="${allowed}, 5" ;;
+        7) allowed="${allowed}, 6" ;;
+        10) allowed="10, 6" ;;
+    esac
+    echo "vdgg-state: invalid or blocked state transition (step ${current} -> ${next} is not allowed; allowed next steps: ${allowed})" >&2
     return 1
 }
 
@@ -1542,9 +1550,7 @@ vdgg_state_clear() {
                 printf '%s\n' "$lessons" >> "${VDGG_TASKS_DIR}/${id}/lessons.md"
             fi
         fi
-        if [ "${VDGG_EDITION:-claude}" = "claude" ]; then
-            vdgg_friction_report
-        fi
+        vdgg_friction_report
 
         state_file=$(_vdgg_state_file_for_id "$id")
         if [ -f "$state_file" ]; then

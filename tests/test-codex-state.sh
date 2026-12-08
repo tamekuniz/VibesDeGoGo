@@ -104,7 +104,12 @@ assert_file_exists ".codex/.vdgg-review-sentinel-${ID}-1" "Codex review_run crea
 MODIFIED=$(grep '^modified=' ".codex/.vdgg-review-sentinel-${ID}-1" | cut -d= -f2)
 assert_eq "0" "$MODIFIED" "Codex review sentinel starts with modified=0"
 
+printf 'deny phase=implementing\nstop phase=implementing\n' >> ".codex/.vdgg-friction-${ID}"
 vdgg_state_clear >/tmp/vdgg-test-codex-clear.out 2>/tmp/vdgg-test-codex-clear.err
+CLEAR_OUT=$(cat /tmp/vdgg-test-codex-clear.out)
+assert_contains "$CLEAR_OUT" "denies=1" "Codex clear prints the deny count"
+assert_contains "$CLEAR_OUT" "stops=1" "Codex clear prints the stop count"
+assert_contains "$CLEAR_OUT" "loops=" "Codex clear prints the loop count"
 assert_file_not_exists ".codex/.vdgg-active" "Codex clear removes active file"
 assert_file_not_exists ".codex/.vdgg-state-${ID}" "Codex clear removes state file"
 assert_file_not_exists ".codex/.vdgg-review-sentinel-${ID}-1" "Codex clear removes review sentinels"
