@@ -39,6 +39,7 @@ STATUS=$(run_hook '{"cwd":"'"$TMPDIR_VDGG"'","last_assistant_message":"done"}')
 assert_exit_code 0 "$STATUS" "active workflow stop returns a continuation decision"
 STOP_DECISION=$(cat "$TMPDIR_VDGG/vdgg-test-stop.out")
 assert_contains "$STOP_DECISION" '"decision": "block"' "active workflow cannot stop silently"
+assert_contains "$(cat "$TMPDIR_VDGG/.codex/.vdgg-friction-test-id" 2>/dev/null)" "stop phase=implementing" "a refused stop is logged as friction"
 
 STATUS=$(VDGG_HOOK_BYPASS=1 run_hook '{"cwd":"'"$TMPDIR_VDGG"'","last_assistant_message":"done"}')
 assert_exit_code 0 "$STATUS" "VDGG_HOOK_BYPASS=1 allows stop hook to pass through"

@@ -48,6 +48,7 @@ while IFS='=' read -r _k _v; do
     phase) PHASE="$_v" ;;
   esac
 done < "$STATE_FILE"
+printf 'stop phase=%s\n' "${PHASE:-}" 2>/dev/null >> "$CWD/.codex/.vdgg-friction-${VDGG_ID}" || true
 
 cat <<EOF
 {

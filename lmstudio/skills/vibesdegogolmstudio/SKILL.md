@@ -31,7 +31,7 @@ VDGG 内の審議は **MAGI**（`zmagi` / 旧 `magi`）を明示選択し、Step
 
 - `advance <step> <phase>` / `loop <step> <phase>` — ゲート検査（freeze → 介入 → step7 verified なら acceptance → step6 loop なら stuck）通過後に遷移＋beat。
 - `beat` / `status` — 心拍記録 / パルスカード＋各ゲート一覧。
-- `followups [collect|list]` — Step 9 用。`tasks/vdgg/*/followup*.md` の未回収項目を `tasks/vdgg/followups.md` へ重複排除して集約し、未対応一覧を表示。有効項目は `todo.md` へ追加して `advance 5 task-selected` で掃討し、0 件（またはスキップ承認）で `advance 10 commit` へ進む。
+- `followups [collect|list]` — Step 9 用。`tasks/vdgg/*/followup*.md` の未回収項目を `tasks/vdgg/followups.md` へ重複排除して集約し、未対応一覧を表示。有効項目は `todo.md` へ追加して `advance 5 task-selected` で掃討し、直した項目は `followups done <文字列>`（未対応 1 件だけに一致する文字列）で `[x]` にして、0 件（またはスキップ承認）で `advance 10 commit` へ進む。
 - `compaction [check|ack]` — ループが閾値（既定 3、`VDGG_COMPACTION_MIN_LOOP`）に達したときのコンテキストリフレッシュ用。`tasks/vdgg/{id}/compaction.md`（5見出し）を作成 → `[Intentional Stop]` で `/compact`（または新セッション再開）を促し、再開時に `compaction ack` でクリーンに引き継ぐ。
 - `freeze-check` / `freeze-restore` / `freeze-refreeze` — `advance 3 investigating` で `requirements.md` を初回凍結。以後の変更は restore か合意済み refreeze（`[Intentional Stop]`＋`progress.md` 記録）まで全遷移ブロック。
 - `interventions` — `interventions.md` の `## I-<id>` 未消化一覧。`progress.md` に `### Intervention: <id>` で対応方針を書くまで遷移不可。

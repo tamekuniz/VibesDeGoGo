@@ -48,6 +48,7 @@ run_hook() {
 write_state implementing 6
 STATUS=$(run_hook '{"tool_name":"Bash","cwd":"'"$TMPDIR_VDGG"'","tool_input":{"command":"swift test"}}')
 assert_exit_code 2 "$STATUS" "implementing blocks test commands"
+assert_contains "$(cat "$TMPDIR_VDGG/.codex/.vdgg-friction-test-id" 2>/dev/null)" "deny phase=implementing" "a refused call is logged as friction"
 
 write_state implementing 6
 STATUS=$(run_hook '{"tool_name":"Edit","cwd":"'"$TMPDIR_VDGG"'","tool_input":{"file_path":"'"$TMPDIR_VDGG"'/functions/index.js"}}')

@@ -9,6 +9,19 @@ grouped by edition. Their histories are merged into this repository.
 
 ## [Unreleased]
 
+### Added
+
+- `vdgg-loop.sh followups done <text>` marks the single pending follow-up
+  containing `<text>` as `[x]`; zero or several matches are refused.
+
+### Fixed
+
+- A refused step transition now names the jump and the allowed next steps
+  (e.g. `step 8 -> 10 is not allowed; allowed next steps: 8, 9, 5`).
+- `vdgg_state_clear` prints `denies=` / `stops=` / `loops=` in every edition,
+  and the Codex-edition hooks now log refused tool calls and stops to
+  `.codex/.vdgg-friction-<id>` (the confession gate already read that file).
+
 ## [1.0.3] - 2026-12-07
 
 ### Added
