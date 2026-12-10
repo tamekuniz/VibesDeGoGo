@@ -1604,12 +1604,12 @@ vdgg_audit_run() {
         echo "vdgg_audit_run: the audit found discrepancies; correct the confession or the work, then run it again" >&2
         return 1
     fi
-    printf 'confession=%s\n' "$(_vdgg_ev_hash "$conf")" >| "${VDGG_STATE_DIR}/.vdgg-audit-${id}"
+    _vdgg_ev_audit_fingerprint "$dir" "$VDGG_CWD" >| "${VDGG_STATE_DIR}/.vdgg-audit-${id}"
     echo "vdgg-state: audit recorded for id=${id}" >&2
 }
 
 _vdgg_audit_prompt() {
-    local dir="$1" id="$2" f base
+    local dir="$1" id="$2" f base n
     cat <<'EOF'
 あなたは VibesDeGoGo! の監査役です。このセッションには関わっていません。
 下の confession.md（エージェントの告白）が、同じセッションの記録と食い違っていないかだけを調べてください。
@@ -1635,10 +1635,27 @@ EOF
     cat "${VDGG_STATE_DIR}/.vdgg-friction-${id}" 2>/dev/null || printf '(なし)\n'
     for f in "${dir}"/evidence/*; do
         [ -f "$f" ] || continue
-        printf '\n===== evidence/%s (先頭 200 行) =====\n' "${f##*/}"
-        head -n 200 "$f"
+        n=$(awk 'END { print NR }' "$f")
+        if [ "$n" -le 400 ]; then
+            printf '\n===== evidence/%s (全 %s 行) =====\n' "${f##*/}" "$n"
+            cat "$f"
+        else
+            # Test summaries sit at the end of a log, so keep the tail too.
+            printf '\n===== evidence/%s (全 %s 行のうち先頭 200 行と末尾 200 行) =====\n' "${f##*/}" "$n"
+            head -n 200 "$f"
+            printf '\n... (%s 行省略。うち失敗らしい行を最大 50 行、行番号つきで抜粋) ...\n' "$((n - 400))"
+            awk -v s=201 -v e="$((n - 200))" '
+                NR >= s && NR <= e && tolower($0) ~ /fail|error|panic|exception|traceback/ {
+                    c++
+                    if (c <= 50) printf "%d: %s\n", NR, $0
+                }
+                END { if (c > 50) printf "... (ほかに %d 行が該当) ...\n", c - 50 }
+            ' "$f"
+            printf '... (抜粋ここまで) ...\n'
+            tail -n 200 "$f"
+        fi
     done
-    base=$(git -C "$VDGG_CWD" merge-base HEAD "$(git -C "$VDGG_CWD" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || echo HEAD)" 2>/dev/null || echo HEAD)
+    base=$(_vdgg_ev_audit_base "$VDGG_CWD")
     printf '\n===== diff (%s..作業ツリー、先頭 80000 バイト) =====\n' "$base"
     git -C "$VDGG_CWD" diff "$base" 2>/dev/null | head -c 80000
 }

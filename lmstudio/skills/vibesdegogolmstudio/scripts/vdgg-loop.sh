@@ -911,7 +911,7 @@ vdgg_lm_cmd_advance() {
             printf 'vdgg-loop: confession gate (VDGG_CONFESSION=on) blocked advance 10 commit:\n%s\n' "$conf_err" >&2
             exit 1
         fi
-        if ! audit_err=$(_vdgg_ev_check_audit "$SIDE/.vdgg-audit-$ID" "$TASKS/confession.md"); then
+        if ! audit_err=$(_vdgg_ev_check_audit "$SIDE/.vdgg-audit-$ID" "$TASKS" "$ROOT"); then
             printf 'vdgg-loop: confession audit (VDGG_CONFESSION=on): %s\n' "$audit_err" >&2
             exit 1
         fi

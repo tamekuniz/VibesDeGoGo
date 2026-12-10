@@ -155,6 +155,61 @@ assert_file_exists "$TMP_REPO/.codex/.vdgg-audit-$ID" "audit sentinel created"
 run_pre_commit
 assert_exit_code 0 "$?" "9->10 commit allowed after matching confession audit"
 
+run_audit_match() {
+  (
+    cd "$TMP_REPO"
+    export VDGG_CONFIG_DIR="$CFG"
+    export FAKE_AUDIT_VERDICT="監査判定: 一致"
+    . "$CX_STATE"
+    vdgg_audit_run >/dev/null 2>&1
+  )
+}
+
+# 6a. Changing evidence after audit invalidates the audit
+printf 'changed\n' >> "$TDIR/evidence/ac1.log"
+run_pre_commit
+assert_exit_code 2 "$?" "editing evidence after audit re-blocks 9->10"
+assert_contains "$(cat /tmp/vdgg-conf-pre.err)" "evidence changed after the audit" "reports evidence drift"
+
+# 6b. Changing tracked code after audit invalidates the audit
+run_audit_match
+run_pre_commit
+assert_exit_code 0 "$?" "re-audit after evidence edit reopens 9->10"
+printf 'patched after audit\n' >> "$TMP_REPO/app.txt"
+run_pre_commit
+assert_exit_code 2 "$?" "editing code after audit re-blocks 9->10"
+assert_contains "$(cat /tmp/vdgg-conf-pre.err)" "diff changed after the audit" "reports diff drift"
+
+# 6c. Changing an audited task file (progress.md) after audit invalidates it
+run_audit_match
+printf 'late note\n' >> "$TDIR/progress.md"
+run_pre_commit
+assert_exit_code 2 "$?" "editing progress.md after audit re-blocks 9->10"
+assert_contains "$(cat /tmp/vdgg-conf-pre.err)" "progress.md changed after the audit" "reports progress.md drift"
+
+# 6d. Long evidence reaches the auditor with both its head and its tail
+{
+  i=1
+  while [ "$i" -le 1000 ]; do
+    if [ "$i" -eq 500 ]; then printf 'MID-FAIL test_x\n'
+    elif [ "$i" -ge 600 ] && [ "$i" -lt 660 ]; then printf 'error noise %s\n' "$i"
+    else printf 'line %s\n' "$i"; fi
+    i=$((i + 1))
+  done
+  printf 'TAIL-MARKER 3 passed\n'
+} > "$TDIR/evidence/long.log"
+run_audit_match
+AUDIT_IN=$(cat "$TDIR/audit-input.md")
+assert_contains "$AUDIT_IN" "line 1" "audit input keeps the head of long evidence"
+assert_contains "$AUDIT_IN" "TAIL-MARKER 3 passed" "audit input keeps the tail of long evidence"
+assert_contains "$AUDIT_IN" "行省略" "audit input marks the omitted middle"
+assert_contains "$AUDIT_IN" "500: MID-FAIL test_x" "audit input keeps a failure line from the omitted middle with its line number"
+assert_contains "$AUDIT_IN" "648: error noise 648" "audit input keeps middle failure lines up to the cap"
+assert_eq "0" "$(printf '%s\n' "$AUDIT_IN" | grep -c '^649: error noise 649$')" "audit input stops at 50 middle failure lines"
+assert_contains "$AUDIT_IN" "ほかに 11 行が該当" "audit input reports how many middle failure lines were cut"
+run_pre_commit
+assert_exit_code 0 "$?" "re-audit after all edits reopens 9->10"
+
 # 7. Editing confession.md after audit invalidates hash
 printf '\n# sneaky edit\n' >> "$TDIR/confession.md"
 run_pre_commit

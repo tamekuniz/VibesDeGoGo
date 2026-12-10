@@ -812,7 +812,7 @@ case "$PHASE" in
                     } >&2
                     exit 2
                 fi
-                if ! AUDIT_PROBLEMS=$(_vdgg_ev_check_audit "$CWD/.claude/.vdgg-audit-${VDGG_ID}" "${TASKS_DIR}/confession.md"); then
+                if ! AUDIT_PROBLEMS=$(_vdgg_ev_check_audit "$CWD/.claude/.vdgg-audit-${VDGG_ID}" "${TASKS_DIR}" "$CWD"); then
                     echo "VibesDeGoGo! Step ${STEP} (${PHASE}) [${VDGG_ID}]: Confession audit: ${AUDIT_PROBLEMS}" >&2
                     exit 2
                 fi

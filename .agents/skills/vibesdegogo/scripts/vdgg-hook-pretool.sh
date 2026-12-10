@@ -535,7 +535,7 @@ case "$PHASE" in
         block "Confession gate (VDGG_CONFESSION=on) is not complete:
 ${CONF_PROBLEMS}"
       fi
-      if ! AUDIT_PROBLEMS=$(_vdgg_ev_check_audit "$CWD/.codex/.vdgg-audit-${VDGG_ID}" "$CWD/tasks/vdgg/${VDGG_ID}/confession.md"); then
+      if ! AUDIT_PROBLEMS=$(_vdgg_ev_check_audit "$CWD/.codex/.vdgg-audit-${VDGG_ID}" "$CWD/tasks/vdgg/${VDGG_ID}" "$CWD"); then
         block "Confession audit (VDGG_CONFESSION=on): ${AUDIT_PROBLEMS}"
       fi
     fi
