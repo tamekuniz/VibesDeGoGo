@@ -24,7 +24,9 @@ grouped by edition. Their histories are merged into this repository.
 - The confession audit now records a hash of every input the auditor read
   (task files, `evidence/`, and the diff), so changing code or evidence
   after `vdgg_audit_run` blocks `10 commit` until the audit runs again.
-  Before, only `confession.md` was hashed.
+  Before, only `confession.md` was hashed. The diff now includes untracked
+  new files (VDGG sidecars and `tasks/vdgg/` excluded), both in what the
+  auditor reads and in the hash.
 - Evidence files longer than 400 lines reach the auditor as their first and
   last 200 lines instead of the first 200 only, so a test summary at the end
   of a log is no longer cut off. From the omitted middle, up to 50 lines

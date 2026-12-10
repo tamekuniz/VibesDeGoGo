@@ -1029,7 +1029,21 @@ _vdgg_ev_audit_fingerprint() {
     done
     printf 'evidence=%s\n' "$( { (cd "$dir" 2>/dev/null && find evidence -type f 2>/dev/null) || true; } | LC_ALL=C sort \
         | while IFS= read -r f; do printf '%s %s\n' "$f" "$(_vdgg_ev_hash "$dir/$f")"; done | git hash-object --stdin)"
-    printf 'diff=%s\n' "$( { git -C "$cwd" diff "$(_vdgg_ev_audit_base "$cwd")" 2>/dev/null || true; } | git hash-object --stdin)"
+    printf 'diff=%s\n' "$(_vdgg_ev_audit_diff "$cwd" "$(_vdgg_ev_audit_base "$cwd")" | git hash-object --stdin)"
+}
+
+# The change the auditor reads: tracked edits since <base>, then every
+# untracked new file as a diff against /dev/null. VDGG sidecars and task files
+# are left out (the same paths as _vdgg_is_sidecar_path): the friction log
+# grows on every refusal, and the task files are hashed on their own.
+_vdgg_ev_audit_diff() {
+    local cwd="$1" base="$2" f
+    git -C "$cwd" diff "$base" 2>/dev/null || true
+    { git -C "$cwd" ls-files --others --exclude-standard 2>/dev/null || true; } \
+        | { grep -vE '^(\.claude/\.vdgg-|\.codex/\.vdgg-|tasks/vdgg/)' || true; } \
+        | while IFS= read -r f; do
+            (cd "$cwd" && git diff --no-index --no-color -- /dev/null "$f" 2>/dev/null) || true
+        done
 }
 
 _vdgg_ev_check_audit() {

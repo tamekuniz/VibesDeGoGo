@@ -1656,8 +1656,8 @@ EOF
         fi
     done
     base=$(_vdgg_ev_audit_base "$VDGG_CWD")
-    printf '\n===== diff (%s..作業ツリー、先頭 80000 バイト) =====\n' "$base"
-    git -C "$VDGG_CWD" diff "$base" 2>/dev/null | head -c 80000
+    printf '\n===== diff (%s..作業ツリー、git 管理外の新規ファイルを含む、先頭 80000 バイト) =====\n' "$base"
+    _vdgg_ev_audit_diff "$VDGG_CWD" "$base" | head -c 80000
 }
 
 # --- Utilities ---

@@ -180,6 +180,23 @@ run_pre_commit
 assert_exit_code 2 "$?" "editing code after audit re-blocks 9->10"
 assert_contains "$(cat /tmp/vdgg-conf-pre.err)" "diff changed after the audit" "reports diff drift"
 
+# 6b2. A new untracked file reaches the auditor, and adding one after the
+#      audit invalidates it; VDGG sidecars and task files stay out of the diff
+run_audit_match
+printf 'UNTRACKED-BEFORE-AUDIT\n' > "$TMP_REPO/new-before.txt"
+run_audit_match
+assert_contains "$(cat "$TDIR/audit-input.md")" "UNTRACKED-BEFORE-AUDIT" "audit input shows untracked new files"
+run_pre_commit
+assert_exit_code 0 "$?" "audit covering an untracked file opens 9->10"
+printf 'sidecar noise\n' >> "$TMP_REPO/.codex/.vdgg-friction-$ID"
+run_pre_commit
+assert_exit_code 0 "$?" "a sidecar write after audit does not invalidate it"
+printf 'added after audit\n' > "$TMP_REPO/new-after.txt"
+run_pre_commit
+assert_exit_code 2 "$?" "adding an untracked file after audit re-blocks 9->10"
+assert_contains "$(cat /tmp/vdgg-conf-pre.err)" "diff changed after the audit" "reports untracked-file drift as diff drift"
+rm -f "$TMP_REPO/new-before.txt" "$TMP_REPO/new-after.txt"
+
 # 6c. Changing an audited task file (progress.md) after audit invalidates it
 run_audit_match
 printf 'late note\n' >> "$TDIR/progress.md"
