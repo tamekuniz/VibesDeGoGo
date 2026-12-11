@@ -1008,16 +1008,65 @@ EOF
     return 0
 }
 
+# Base of the diff the auditor reads: the merge-base with origin/HEAD.
+_vdgg_ev_audit_base() {
+    local cwd="$1"
+    git -C "$cwd" merge-base HEAD "$(git -C "$cwd" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || echo HEAD)" 2>/dev/null || echo HEAD
+}
+
+# One `<name>=<hash>` line per input the auditor reads: the task files, the
+# evidence directory and the diff. The friction log is left out on purpose:
+# every refused 9 -> 10 attempt appends to it, so hashing it would demand a
+# new audit after each refusal.
+_vdgg_ev_audit_fingerprint() {
+    local dir="$1" cwd="$2" f
+    for f in requirements.md confession.md findings.md progress.md followup.md followup-final.md; do
+        if [ -f "$dir/$f" ]; then
+            printf '%s=%s\n' "$f" "$(_vdgg_ev_hash "$dir/$f")"
+        else
+            printf '%s=-\n' "$f"
+        fi
+    done
+    printf 'evidence=%s\n' "$( { (cd "$dir" 2>/dev/null && find evidence -type f 2>/dev/null) || true; } | LC_ALL=C sort \
+        | while IFS= read -r f; do printf '%s %s\n' "$f" "$(_vdgg_ev_hash "$dir/$f")"; done | git hash-object --stdin)"
+    printf 'diff=%s\n' "$(_vdgg_ev_audit_diff "$cwd" "$(_vdgg_ev_audit_base "$cwd")" | git hash-object --stdin)"
+}
+
+# The change the auditor reads: tracked edits since <base>, then every
+# untracked new file as a diff against /dev/null. VDGG sidecars and task files
+# are left out (the same paths as _vdgg_is_sidecar_path): the friction log
+# grows on every refusal, and the task files are hashed on their own.
+_vdgg_ev_audit_diff() {
+    local cwd="$1" base="$2" f
+    git -C "$cwd" diff "$base" 2>/dev/null || true
+    { git -C "$cwd" ls-files --others --exclude-standard 2>/dev/null || true; } \
+        | { grep -vE '^(\.claude/\.vdgg-|\.codex/\.vdgg-|tasks/vdgg/)' || true; } \
+        | while IFS= read -r f; do
+            (cd "$cwd" && git diff --no-index --no-color -- /dev/null "$f" 2>/dev/null) || true
+        done
+}
+
 _vdgg_ev_check_audit() {
-    local sentinel="$1" conf="$2" want got
+    local sentinel="$1" dir="$2" cwd="$3" changed
     if [ ! -f "$sentinel" ]; then
         printf 'no audit: run vdgg_audit_run after the confession is final\n'
         return 1
     fi
-    want=$(_vdgg_ev_hash "$conf")
-    got=$(sed -n 's/^confession=//p' "$sentinel" | head -n 1)
-    if [ "$got" != "$want" ]; then
-        printf 'the confession changed after the audit: run vdgg_audit_run again\n'
+    changed=$(_vdgg_ev_audit_fingerprint "$dir" "$cwd" | VDGG_EV_SF="$sentinel" awk '
+        BEGIN {
+            while ((getline l < ENVIRON["VDGG_EV_SF"]) > 0) {
+                i = index(l, "=")
+                if (i) old[substr(l, 1, i - 1)] = substr(l, i + 1)
+            }
+        }
+        {
+            i = index($0, "=")
+            k = substr($0, 1, i - 1)
+            if (old[k] != substr($0, i + 1)) printf "%s%s", (n++ ? ", " : ""), k
+        }
+    ')
+    if [ -n "$changed" ]; then
+        printf '%s changed after the audit: run vdgg_audit_run again\n' "$changed"
         return 1
     fi
     return 0
