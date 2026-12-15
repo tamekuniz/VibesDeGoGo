@@ -165,6 +165,26 @@ run_audit_match() {
   )
 }
 
+# 6.0 Without an `audit:` seat, the bundled claude wrapper is the auditor
+mkdir -p "$CFG/bin"
+cat > "$CFG/bin/claude" <<'EOF'
+#!/bin/sh
+cat >/dev/null
+printf 'DEFAULT-AUDITOR\n監査判定: 一致\n'
+EOF
+chmod +x "$CFG/bin/claude"
+printf 'review: primary\n' > "$CFG/formations/audit-test.conf"
+(
+  cd "$TMP_REPO"
+  export VDGG_CONFIG_DIR="$CFG" PATH="$CFG/bin:$PATH"
+  . "$CX_STATE"
+  vdgg_audit_run >/dev/null 2>&1
+)
+assert_exit_code 0 "$?" "vdgg_audit_run succeeds without an audit seat"
+assert_contains "$(cat "$TDIR/audit.md" 2>/dev/null)" "DEFAULT-AUDITOR" "the default auditor is the bundled claude wrapper"
+printf 'audit: fakeaudit\n' > "$CFG/formations/audit-test.conf"
+run_audit_match
+
 # 6a. Changing evidence after audit invalidates the audit
 printf 'changed\n' >> "$TDIR/evidence/ac1.log"
 run_pre_commit
