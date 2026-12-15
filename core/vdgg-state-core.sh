@@ -637,8 +637,8 @@ _vdgg_formation_value() {
 }
 
 # Resolve a validated seat value ("<name> [model] [effort]") to an executable.
-# A user-defined executors/<name>.conf wins over the builtin claude/codex/agy
-# wrappers; model/effort tokens are only meaningful on the builtin path.
+# A user-defined executors/<name>.conf wins over the builtin claude/codex/agy/dots
+# wrappers; model/effort tokens are only meaningful on claude/codex/agy.
 _vdgg_seat_command() {
   local value="$1" label="${2:-seat value}" name bundled
   _vdgg_parse_seat_value "$value" "$label" || return 1
@@ -652,7 +652,7 @@ _vdgg_seat_command() {
     return
   fi
   case "$name" in
-    claude|codex|agy)
+    claude|codex|agy|dots)
       bundled="${_VDGG_SCRIPT_DIR}/vdgg-exec-${name}.sh"
       [ -f "$bundled" ] && [ -x "$bundled" ] || {
         echo "vdgg-formation: bundled executor missing or not executable: $bundled" >&2
