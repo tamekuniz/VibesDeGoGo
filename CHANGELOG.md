@@ -21,6 +21,8 @@ grouped by edition. Their histories are merged into this repository.
 
 ### Fixed
 
+- `vdgg_audit_run` without an `audit:` seat failed on an undefined variable
+  and blocked `10 commit`; it now runs the bundled `claude` wrapper.
 - A refused step transition now names the jump and the allowed next steps
   (e.g. `step 8 -> 10 is not allowed; allowed next steps: 8, 9, 5`).
 - `vdgg_state_clear` prints `denies=` / `stops=` / `loops=` in every edition,

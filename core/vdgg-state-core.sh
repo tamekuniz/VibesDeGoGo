@@ -1590,7 +1590,7 @@ vdgg_audit_run() {
     spec=$(vdgg_formation_resolve STEP_AUDIT_AI "$(vdgg_formation_current)" 2>/dev/null || true)
     if [ -n "$spec" ] && [ "$spec" != "inline" ]; then
         if vdgg_executor_run STEP_AUDIT_AI "$input" "$output"; then rc=0; else rc=$?; fi
-    elif env "VDGG_EXECUTOR_INPUT=$input" "VDGG_EXECUTOR_OUTPUT=$output" sh "${_VDGG_CORE_DIR}/vdgg-exec-claude.sh"; then
+    elif env "VDGG_EXECUTOR_INPUT=$input" "VDGG_EXECUTOR_OUTPUT=$output" sh "${_VDGG_SCRIPT_DIR}/vdgg-exec-claude.sh"; then
         rc=0
     else
         rc=$?
