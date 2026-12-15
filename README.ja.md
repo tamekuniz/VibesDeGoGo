@@ -86,6 +86,12 @@ Formation名を指定すると、Step 1で次の形で固定されます。
 vdgg_state_init --formation local-balanced
 ```
 
+Formationを書き換えずに、一部の席だけを今のセッションに担当させるには、起動時に席を指定します。`/vdgg primary=7,6R,MAGI-C`、またはshellで次の形です。
+
+```bash
+VDGG_PRIMARY=7,6R,MAGI-C vdgg_state_init --formation local-balanced
+```
+
 wrapperは`VDGG_EXECUTOR_FORMATION`、`VDGG_EXECUTOR_AI`、`VDGG_EXECUTOR_STEP`、`VDGG_EXECUTOR_INPUT`、`VDGG_EXECUTOR_OUTPUT`を受け取ります。外部AIが失敗した場合はstateを保持して停止し、`inline`へ黙って切り替えません。Formationを指定しなければ、従来の実行と`vdgg.conf` executor設定がそのまま動きます。
 
 ## 構成

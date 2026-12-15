@@ -607,8 +607,42 @@ $key
   done < "$file"
 }
 
+# Seats taken back to `primary` at launch, whatever the Formation says. Pinned
+# in the state file by vdgg_state_init; before that, read from VDGG_PRIMARY
+# (seat names separated by commas or spaces).
+_vdgg_primary_seats() {
+  local state_file
+  state_file=$(_vdgg_get_state_file 2>/dev/null || true)
+  if [ -n "$state_file" ] && [ -f "$state_file" ]; then
+    _vdgg_state_field primary_seats "$state_file"
+    return 0
+  fi
+  printf '%s\n' "${VDGG_PRIMARY:-}" | tr ',\t\n' '   '
+}
+
+# Print the Step key of every seat in the list; fail on an unknown seat.
+_vdgg_primary_keys() {
+  local seat
+  while IFS= read -r seat; do
+    [ -n "$seat" ] || continue
+    _vdgg_seat_to_key "$seat" || {
+      echo "vdgg-formation: unknown seat in VDGG_PRIMARY: $seat (valid: 0, 0G, 1, 2, 3, 4, 4R, 5, 6, 6R, 7, 8, 9, 10, SUB, WATCH, AUDIT, MAGI-M, MAGI-B, MAGI-C)" >&2
+      return 1
+    }
+  done <<EOF
+$(_vdgg_primary_seats | tr ' ' '\n')
+EOF
+}
+
 _vdgg_formation_value() {
   local formation="$1" step_key="$2" file line seat value key explicit="" wildcard=""
+  case "
+${_VDGG_PRIMARY_KEYS-$(_vdgg_primary_keys 2>/dev/null)}
+" in
+    *"
+$step_key
+"*) printf 'inline\n'; return 0 ;;
+  esac
   file=$(_vdgg_formation_file "$formation")
   while IFS= read -r line || [ -n "$line" ]; do
     [ "$(_vdgg_trim "$line")" = "--" ] && break
@@ -729,6 +763,9 @@ vdgg_formation_preflight() {
     return 1
   }
   _vdgg_validate_formation_file "$formation" || return 1
+  # Read once here; _vdgg_formation_value runs for every seat below.
+  local _VDGG_PRIMARY_KEYS
+  _VDGG_PRIMARY_KEYS=$(_vdgg_primary_keys) || return 1
   # Every spec of every listed seat must resolve to a real command. Fallback
   # lists are exercised end-to-end here so a stale executor conf surfaces at
   # formation-selection time, not mid-run when we would silently cascade past
@@ -985,6 +1022,9 @@ vdgg_state_init() {
     fi
     # A bad formation must not arm state: validate before anything is written.
     [ -z "$formation" ] || vdgg_formation_preflight "$formation" || return 1
+    _vdgg_primary_keys >/dev/null || return 1
+    local primary_seats
+    primary_seats=$(_vdgg_primary_seats)
     local id
     id=$(_vdgg_generate_id)
     local active_file
@@ -1024,6 +1064,7 @@ current_task=
 task_allowlist_file=
 task_base_ref=
 formation=${formation}
+primary_seats=${primary_seats}
 vdgg_id=${id}
 last_updated=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF
@@ -1042,6 +1083,7 @@ vdgg_state_read() {
         echo "task_allowlist_file="
         echo "task_base_ref="
         echo "formation="
+        echo "primary_seats="
         echo "vdgg_id="
         echo "last_updated="
         return 1
@@ -1109,7 +1151,7 @@ vdgg_state_write() {
         fi
     fi
 
-    local id new_formation=""
+    local id new_formation="" new_primary_seats=""
     id=$(_vdgg_get_active_id)
 
     # Preserve current_task and task gate fields when callers omit them.
@@ -1121,6 +1163,7 @@ vdgg_state_write() {
         new_task_allowlist_file=$(_vdgg_preserve_field "$new_task_allowlist_file" task_allowlist_file "$state_file")
         new_task_base_ref=$(_vdgg_preserve_field "$new_task_base_ref" task_base_ref "$state_file")
         new_formation=$(_vdgg_state_field formation "$state_file")
+        new_primary_seats=$(_vdgg_state_field primary_seats "$state_file")
     fi
     # A state file written before formation was preserved has no formation line;
     # fall back to the environment so an in-flight session can still be recovered.
@@ -1134,6 +1177,7 @@ current_task=${new_current_task}
 task_allowlist_file=${new_task_allowlist_file}
 task_base_ref=${new_task_base_ref}
 formation=${new_formation}
+primary_seats=${new_primary_seats}
 vdgg_id=${id}
 last_updated=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF
