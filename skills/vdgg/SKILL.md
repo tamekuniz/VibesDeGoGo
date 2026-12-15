@@ -31,6 +31,7 @@ export VDGG_CWD="${VDGG_CWD:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)
      vdgg_state_init
    fi
    ```
+   ユーザーが `primary=<席,席…>`（例: `/vdgg primary=7,6R,MAGI-C`）と指定したら、`export VDGG_PRIMARY="<席,席…>"` を Step 0 の preflight / resolve と上の初期化の前に置く。その席は Formation の割り当てに関係なく今のセッションが担当し、初期化の時点で固定される。席名は Formation ファイルと同じ（`*` は不可）。
 4. ユーザーへ制御を返す停止直前に `tasks/vdgg/{id}/status.md` へ stop note（1行カード）を書く（書式はエディション契約の「運用」節）。
 
 ## 宿主側の補完・運用

@@ -87,6 +87,12 @@ When you select a Formation, Step 1 pins it in state:
 vdgg_state_init --formation local-balanced
 ```
 
+To run some seats on the current session without editing the Formation, name them at launch: `/vdgg primary=7,6R,MAGI-C`, or in a shell:
+
+```bash
+VDGG_PRIMARY=7,6R,MAGI-C vdgg_state_init --formation local-balanced
+```
+
 The wrapper receives `VDGG_EXECUTOR_FORMATION`, `VDGG_EXECUTOR_AI`, `VDGG_EXECUTOR_STEP`, `VDGG_EXECUTOR_INPUT`, and `VDGG_EXECUTOR_OUTPUT`. Executor failure preserves state and stops; it never silently falls back to `inline`. With no Formation, the historical inline behavior and `vdgg.conf` executor settings remain unchanged.
 
 ## Layout

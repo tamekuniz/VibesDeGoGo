@@ -11,6 +11,8 @@ grouped by edition. Their histories are merged into this repository.
 
 ### Added
 
+- `VDGG_PRIMARY=<seat,seat...>` (`/vdgg primary=7,6R,MAGI-C`) runs any named
+  seat on the current session for one launch, without editing the Formation.
 - Builtin Formation executor `dots` (both editions): an OpenAI dot plans,
   writes patches or reviews. The executor queues the input locally and waits;
   the dot answers through the MCP tools of `core/vdgg-exec-dots.py mcp`. An

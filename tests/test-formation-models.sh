@@ -109,6 +109,37 @@ run_edition() {
         printf '7: codex atlus\n' > "$F/cx.conf"
         vdgg_formation_preflight cx >/dev/null 2>"$T/err-$edition"
         assert_contains "$(cat "$T/err-$edition")" "atlus" "$edition: models_cache.json is used when config.toml names no catalog"
+
+        # VDGG_PRIMARY: at launch, any seat can be taken back to this session.
+        printf '3: missing-exec\n6: opus55\n6R: fable5\n7: opus55\nSUB: opus55\nMAGI-C: sonnet5\n' > "$F/pr.conf"
+        vdgg_formation_preflight pr >/dev/null 2>&1
+        assert_exit_code 1 "$?" "$edition: a missing executor still fails preflight"
+        assert_eq "inline" "$(VDGG_PRIMARY=3,magi-c vdgg_formation_resolve MAGI_CASPER_AI pr)" "$edition: VDGG_PRIMARY applies before the session starts"
+        VDGG_PRIMARY=3,nope vdgg_state_init --formation pr >/dev/null 2>"$T/err-$edition"
+        assert_exit_code 1 "$?" "$edition: an unknown seat in VDGG_PRIMARY is refused"
+        assert_contains "$(cat "$T/err-$edition")" "nope" "$edition: the refusal names the seat"
+        assert_eq "" "$(vdgg_get_id 2>/dev/null)" "$edition: a refused VDGG_PRIMARY arms no session"
+        export VDGG_PRIMARY="3, 7 6r,sub"
+        vdgg_state_init --formation pr >/dev/null 2>&1
+        assert_exit_code 0 "$?" "$edition: init accepts VDGG_PRIMARY, skipping the executors it replaces"
+        # Pinned at launch: later changes to the variable do not matter.
+        export VDGG_PRIMARY=6
+        vdgg_state_advance 2 requirements >/dev/null 2>&1
+        for k in STEP_3_AI STEP_6R_AI STEP_7_AI STEP_SUB_AI; do
+            assert_eq "inline" "$(vdgg_formation_resolve $k)" "$edition: $k is primary for the session"
+        done
+        assert_eq "opus55" "$(vdgg_formation_resolve STEP_6_AI)" "$edition: an unlisted seat keeps the Formation's AI"
+        assert_eq "sonnet5" "$(vdgg_formation_resolve MAGI_CASPER_AI)" "$edition: an unlisted MAGI seat keeps the Formation's AI"
+        assert_eq "inline" "$(vdgg_subagent_model)" "$edition: SUB=primary inherits the session model"
+        unset VDGG_PRIMARY
+        assert_eq "inline" "$(vdgg_formation_resolve STEP_7_AI)" "$edition: the choice survives in a shell without the variable"
+        vdgg_state_clear >/dev/null 2>&1
+        # Every seat, one at a time.
+        printf '*: opus55\n0: opus55\n0G: opus55\n1: opus55\n2: opus55\n4R: opus55\n5: opus55\n8: opus55\n9: opus55\n10: opus55\nSUB: opus55\nWATCH: opus55\nAUDIT: opus55\nMAGI-M: opus55\nMAGI-B: opus55\nMAGI-C: opus55\n' > "$F/all.conf"
+        for k in 0 0G 1 2 3 4 4R 5 6 6R 7 8 9 10 SUB WATCH AUDIT MAGI-M MAGI-B MAGI-C; do
+            assert_eq "opus55" "$(_vdgg_formation_value all "$(_vdgg_seat_to_key $k)")" "$edition: seat $k is delegated by the Formation"
+            assert_eq "inline" "$(VDGG_PRIMARY=$k _vdgg_formation_value all "$(_vdgg_seat_to_key $k)")" "$edition: seat $k can be primary"
+        done
     ) || fail "$1: formation model checks aborted"
 }
 
