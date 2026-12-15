@@ -52,7 +52,7 @@ A named Formation can assign any AI to each Step. Trusted configuration lives ou
   executors/gemma.conf
 ```
 
-One line per delegated seat; unlisted seats stay inline (the current agent). `*` assigns the non-interactive seats (3, 4, 6, 6R, 7) at once, and the builtins `claude` / `codex` / `agy` take optional model and effort tokens (`agy` is Antigravity CLI on a Google AI Pro / Ultra subscription):
+One line per delegated seat; unlisted seats stay inline (the current agent). `*` assigns the non-interactive seats (3, 4, 6, 6R, 7) at once, and the builtins `claude` / `codex` / `agy` take optional model and effort tokens (`agy` is Antigravity CLI on a Google AI Pro / Ultra subscription). `dots` assigns an [OpenAI dot](docs/dots.md) and takes no tokens:
 
 ```text
 # formations/local-balanced.conf

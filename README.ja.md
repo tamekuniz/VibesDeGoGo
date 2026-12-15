@@ -51,7 +51,7 @@ bash と jq のみ。アカウント・鍵・テレメトリなし。MIT。
   executors/gemma.conf
 ```
 
-委譲する席だけを1行ずつ書きます。書かなかった席は inline（現在のエージェント）のまま。`*` は非対話席（3, 4, 6, 6R, 7）への一括指定で、組み込みの `claude` / `codex` / `agy` には model と effort を任意で付けられます（`agy` は Google AI Pro / Ultra のサブスク枠で動く Antigravity CLI）。
+委譲する席だけを1行ずつ書きます。書かなかった席は inline（現在のエージェント）のまま。`*` は非対話席（3, 4, 6, 6R, 7）への一括指定で、組み込みの `claude` / `codex` / `agy` には model と effort を任意で付けられます（`agy` は Google AI Pro / Ultra のサブスク枠で動く Antigravity CLI）。`dots` を書くと [OpenAI の dot](docs/dots.md) に任せられます（model と effort は付けられません）。
 
 ```text
 # formations/local-balanced.conf

@@ -11,6 +11,11 @@ grouped by edition. Their histories are merged into this repository.
 
 ### Added
 
+- Builtin Formation executor `dots` (both editions): an OpenAI dot plans,
+  writes patches or reviews. The executor queues the input locally and waits;
+  the dot answers through the MCP tools of `core/vdgg-exec-dots.py mcp`. An
+  answer is accepted only for the matching request ID and input hash. See
+  `docs/dots.md` and `formations/formation-dots.conf`.
 - `vdgg-loop.sh followups done <text>` marks the single pending follow-up
   containing `<text>` as `[x]`; zero or several matches are refused.
 
